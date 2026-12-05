@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --background: #181a22;
+  --foreground: #e6e0d4;
+  --card: #232631;
+  --muted-foreground: #a69d94;
+  --border: #3a3e4c;
+  --primary: #8fc3df;
+  --primary-foreground: #10202b;
+  --ring: #8fc3df;
+  --status-working: #76c493;
+  --status-waiting: #e2b45c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-status-working: var(--status-working);
+  --color-status-waiting: var(--status-waiting);
+  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), ui-monospace, monospace;
+}
+
+@keyframes zone-reveal {
+  from {
+    clip-path: inset(-4px 100% -4px -4px);
+  }
+  to {
+    clip-path: inset(-4px -4px -4px -4px);
+  }
+}
+
+@keyframes zone-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* Two hops only, so the whole intro ends well inside 5 s (WCAG 2.2.2: no pause control needed). */
+.zone-label {
+  animation:
+    zone-reveal 520ms steps(var(--chars)) var(--delay) both,
+    zone-hop 900ms step-end calc(var(--delay) + 640ms) 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-label {
+    animation: none;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
