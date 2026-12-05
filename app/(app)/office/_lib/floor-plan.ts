@@ -1,4 +1,4 @@
-﻿export const FLOOR_IMAGE = {
+export const FLOOR_IMAGE = {
   src: '/assets/floor/diagonal-view.png',
   width: 1913,
   height: 1064,
@@ -22,6 +22,12 @@ export const projectToImagePx =({ x, y }: FloorPoint) => ({
   x: ISO_ORIGIN_PX.x + (x - y) * ISO_PX_PER_M,
   y: ISO_ORIGIN_PX.y + ((x + y) * ISO_PX_PER_M) / 2,
 });
+
+// A point raised off the floor, such as the top of a piece of furniture.
+export const projectRaisedToImagePx = (point: FloorPoint, heightM: number) => {
+  const px = projectToImagePx(point);
+  return { x: px.x, y: px.y - heightM * ISO_PX_PER_M };
+};
 
 export const projectToScreen = (point: FloorPoint): ScreenPoint => {
   const px = projectToImagePx(point);
@@ -80,6 +86,34 @@ export const cropLayout = (crop: ImageRect) => {
     topPercent: (-crop.y / FLOOR_IMAGE.height) * scale * 100,
   };
 };
+
+// Free zoom and pan: the frame keeps the image's aspect ratio and never leaves the image.
+export const MIN_CROP_WIDTH_PX = 320;
+const ASPECT = FLOOR_IMAGE.width / FLOOR_IMAGE.height;
+
+const keepInImage = (crop: ImageRect): ImageRect => ({
+  ...crop,
+  x: clamp(crop.x, 0, FLOOR_IMAGE.width - crop.width),
+  y: clamp(crop.y, 0, FLOOR_IMAGE.height - crop.height),
+});
+
+// Scales the frame by factor (below 1 zooms in) around a point given as fractions of the frame.
+export const zoomCrop = (crop: ImageRect, factor: number, fx = 0.5, fy = 0.5): ImageRect => {
+  const width = clamp(crop.width * factor, MIN_CROP_WIDTH_PX, FLOOR_IMAGE.width);
+  const height = width / ASPECT;
+  return keepInImage({
+    x: crop.x + fx * (crop.width - width),
+    y: crop.y + fy * (crop.height - height),
+    width,
+    height,
+  });
+};
+
+// Moves the frame by a distance in image pixels.
+export const panCrop = (crop: ImageRect, dx: number, dy: number): ImageRect =>
+  keepInImage({ ...crop, x: crop.x + dx, y: crop.y + dy });
+
+export const isWholeFloor = (crop: ImageRect) => crop.width >= FLOOR_IMAGE.width - 0.5;
 
 const EDGE_MARGIN_PX = 40;
 

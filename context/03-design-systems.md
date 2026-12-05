@@ -181,7 +181,7 @@ Current components (`app/(app)/office/_components/`):
 
 | Component | What it is |
 |---|---|
-| `custom-office-view` | The office page's client root: the floor beside the roster, sharing hover and selection |
+| `custom-office-view` | The office page's client root: a full-window map with the title, agent counts, area buttons and zoom floating over its empty corners |
 | `custom-office-floor` | The floor image with an agent plate at each seat. Crops to the workspace on phones. |
 | `custom-agent-plate` | An agent's name tag on the floor. A button; highlights on hover, focus and selection. |
 | `custom-agent-roster` | The agent list, grouped by role. The same selection as the floor. Off the page for now. |

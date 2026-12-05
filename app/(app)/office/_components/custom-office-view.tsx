@@ -2,33 +2,131 @@
 
 import { useState } from 'react';
 
-import { WHOLE_FLOOR_CROP, cropForArea } from '../_lib/floor-plan';
+import {
+  FLOOR_IMAGE,
+  MIN_CROP_WIDTH_PX,
+  WHOLE_FLOOR_CROP,
+  cropForArea,
+  isWholeFloor,
+  zoomCrop,
+} from '../_lib/floor-plan';
+import { FLOOR_SETS } from '../_lib/floor-sets';
 import { FLOOR_QUADRANTS } from '../_lib/floor-zones';
 
 import CustomAreaPicker, { WHOLE_FLOOR_VIEW_ID } from './custom-area-picker';
 import CustomOfficeFloor from './custom-office-floor';
 
-const QUADRANT_CROPS = new Map(FLOOR_QUADRANTS.map((quadrant) => [quadrant.id, cropForArea(quadrant.area)]));
+import type { ImageRect } from '../_lib/floor-plan';
+import type { ReactNode } from 'react';
 
-const WHOLE_FLOOR_VIEW = { crop: WHOLE_FLOOR_CROP, alt: 'Map of the whole office floor' };
+// Areas and furniture sets share one id space. A set is small, so its frame is held to the closest zoom.
+const PLACES = [...FLOOR_QUADRANTS, ...FLOOR_SETS];
+const PLACE_CROPS = new Map(
+  PLACES.map((place) => [place.id, zoomCrop(cropForArea(place.area), 1)]),
+);
 
-// The whole floor in one box, or zoomed in on one area.
-const viewFor = (viewId: string) => {
-  const quadrant = FLOOR_QUADRANTS.find((item) => item.id === viewId);
-  const crop = quadrant ? QUADRANT_CROPS.get(quadrant.id) : undefined;
-  return quadrant && crop ? { crop, alt: `Map of the ${quadrant.name}` } : WHOLE_FLOOR_VIEW;
+// The map after a free zoom or drag: no area button is pressed.
+const FREE_VIEW_ID = 'free';
+
+const cropFor = (viewId: string) =>
+  PLACE_CROPS.get(viewId) ?? WHOLE_FLOOR_CROP;
+
+const altFor = (viewId: string, crop: ImageRect) => {
+  const place = PLACES.find((item) => item.id === viewId);
+  if (place) return `Map of the ${place.name}`;
+  return isWholeFloor(crop)
+    ? 'Map of the whole office floor'
+    : 'Zoomed-in map of the office floor';
 };
 
-// The agent roster (custom-agent-roster) is off the page for now; it comes back beside the floor.
-const CustomOfficeView = () => {
-  const [viewId, setViewId] = useState(WHOLE_FLOOR_VIEW_ID);
+// A panel floating over the map: square, with a hard pixel shadow, like the plates on the floor.
+const HUD_PANEL =
+  'pointer-events-auto border-2 border-border bg-card/95 shadow-[4px_4px_0_0_var(--background)]';
 
-  const view = viewFor(viewId);
+const BUTTON_ZOOM_STEP = 1.5;
+const ZOOM_BUTTON =
+  'flex size-11 items-center justify-center border-2 border-border bg-background font-display text-lg text-foreground transition-colors duration-150 hover:border-foreground active:translate-y-px disabled:opacity-40 disabled:hover:border-border motion-reduce:transition-none';
+
+type CustomOfficeViewProps = {
+  header: ReactNode;
+  stats: ReactNode;
+};
+
+// The whole window is the map. The floor image's dark ground matches the page, so the map reads edge
+// to edge; the panels sit in the empty corners around the floor. Breaks 03 §2.5 (nothing floats over
+// the content) on purpose: the user asked for a full-screen game view, and at the whole-floor zoom the
+// panels only cover empty ground.
+// The agent roster (custom-agent-roster) is off the page for now.
+const CustomOfficeView = ({ header, stats }: CustomOfficeViewProps) => {
+  const [viewId, setViewId] = useState(WHOLE_FLOOR_VIEW_ID);
+  const [view, setView] = useState({ crop: WHOLE_FLOOR_CROP, smooth: true });
+
+  const selectArea = (id: string) => {
+    setViewId(id);
+    setView({ crop: cropFor(id), smooth: true });
+  };
+
+  const changeCrop = (crop: ImageRect, smooth: boolean) => {
+    setViewId(isWholeFloor(crop) ? WHOLE_FLOOR_VIEW_ID : FREE_VIEW_ID);
+    setView({ crop, smooth });
+  };
+
+  const zoomBy = (factor: number) => changeCrop(zoomCrop(view.crop, factor), true);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <CustomAreaPicker viewId={viewId} onViewSelect={setViewId} />
-      <CustomOfficeFloor crop={view.crop} alt={view.alt} viewId={viewId} onAreaSelect={setViewId} />
+    <div className='absolute inset-0'>
+      {/* The map: as large as the window allows at the floor's shape, centred. */}
+      <div className='absolute inset-0 flex items-center justify-center'>
+        <div
+          className='w-full'
+          style={{
+            maxWidth: `calc(100dvh * ${FLOOR_IMAGE.width} / ${FLOOR_IMAGE.height})`,
+          }}
+        >
+          <CustomOfficeFloor
+            crop={view.crop}
+            smooth={view.smooth}
+            alt={altFor(viewId, view.crop)}
+            viewId={viewId}
+            onAreaSelect={selectArea}
+            onCropChange={changeCrop}
+          />
+        </div>
+      </div>
+
+      {/* The panels. The layer lets clicks and drags through to the map; each panel takes its own. */}
+      <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-4 md:p-6'>
+        <div className='flex items-start justify-between gap-4'>
+          <div className={`${HUD_PANEL} px-4 py-3`}>{header}</div>
+          <div className={`${HUD_PANEL} hidden px-4 py-3 sm:block`}>{stats}</div>
+        </div>
+        {/* Bottom row: where to look on the left, how close on the right (thumb reach on phones). */}
+        <div className='flex items-end justify-between gap-4'>
+          <div className={`${HUD_PANEL} min-w-0 flex-1 p-2 md:flex-none`}>
+            <CustomAreaPicker viewId={viewId} onViewSelect={selectArea} />
+          </div>
+          <div role='group' aria-label='Map zoom' className={`${HUD_PANEL} flex shrink-0 flex-col gap-2 p-2`}>
+            <button
+              type='button'
+              aria-label='Zoom in'
+              disabled={view.crop.width <= MIN_CROP_WIDTH_PX + 0.5}
+              onClick={() => zoomBy(1 / BUTTON_ZOOM_STEP)}
+              className={ZOOM_BUTTON}
+            >
+              +
+            </button>
+            <button
+              type='button'
+              aria-label='Zoom out'
+              disabled={isWholeFloor(view.crop)}
+              onClick={() => zoomBy(BUTTON_ZOOM_STEP)}
+              className={ZOOM_BUTTON}
+            >
+              −
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
