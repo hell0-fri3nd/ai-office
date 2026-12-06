@@ -23,6 +23,15 @@ export const projectToImagePx =({ x, y }: FloorPoint) => ({
   y: ISO_ORIGIN_PX.y + ((x + y) * ISO_PX_PER_M) / 2,
 });
 
+// The floor point under a floor-image pixel.
+export const imagePxToFloor = ({ x, y }: FloorPoint): FloorPoint => {
+  const across = (x - ISO_ORIGIN_PX.x) / ISO_PX_PER_M;
+  const down = (2 * (y - ISO_ORIGIN_PX.y)) / ISO_PX_PER_M;
+  return { x: (down + across) / 2, y: (down - across) / 2 };
+};
+
+export const imagePxToMeters = (px: number) => px / ISO_PX_PER_M;
+
 // A point raised off the floor, such as the top of a piece of furniture.
 export const projectRaisedToImagePx = (point: FloorPoint, heightM: number) => {
   const px = projectToImagePx(point);

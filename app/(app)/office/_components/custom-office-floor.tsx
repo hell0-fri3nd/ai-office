@@ -8,6 +8,7 @@ import { COURT_SCOREBOARDS } from '../_lib/scoreboards';
 
 import CustomAreaHotspots from './custom-area-hotspots';
 import CustomCourtScoreboard from './custom-court-scoreboard';
+import CustomOfficeCrowd from './custom-office-crowd';
 import CustomWallTime from './custom-wall-time';
 
 import type { ImageRect } from '../_lib/floor-plan';
@@ -157,6 +158,7 @@ const CustomOfficeFloor = ({ crop, smooth, alt, viewId, onAreaSelect, onCropChan
             className="[image-rendering:pixelated]"
           />
           <CustomAreaHotspots viewId={viewId} onAreaSelect={onAreaSelect} />
+          <CustomOfficeCrowd />
           <CustomWallTime />
           {COURT_SCOREBOARDS.map((court) => (
             <CustomCourtScoreboard key={court.id} court={court} />

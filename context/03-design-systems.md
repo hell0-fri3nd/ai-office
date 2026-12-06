@@ -154,7 +154,7 @@ The office is pixel art underneath, with React on top. The art is a picture; any
 | Layer | Format | How |
 |---|---|---|
 | Floor, walls, furniture | PNG | One image per view in `public/assets/floor/`, shown with `image-rendering: pixelated` so it stays sharp when scaled. |
-| Avatars | PNG sprite sheet | One sheet per agent in `public/assets/avatars/`. Frames sit side by side, one row per status (idle, working, waiting). Animate with CSS `steps()`. |
+| Avatars | PNG sprite sheet | One walk sheet per team member in `public/assets/avatars/team/sheets/` (`t01.png` to `t17.png`): 32×32 frames. Rows 0–3 walk: 4 frames side by side, one row per direction (down, left, right, up). Rows 4–5 sit: one column per direction, row 5 with the upper body 1 px lower so seated people bob. A 32×32 face in `portraits/` for lists and panels. |
 | Objects that change (screens, alarm light, door) | PNG sprite sheet | One sheet per object in `public/assets/objects/`, placed like an avatar. Furniture that never changes stays in the floor image. |
 | Plates, status, roster, panels | React + Tailwind + shadcn | Real buttons and text placed over the image. |
 | Icons | lucide-react | §9 |
@@ -184,6 +184,7 @@ Current components (`app/(app)/office/_components/`):
 | `custom-office-view` | The office page's client root: a full-window map with the title, agent counts, area buttons and zoom floating over its empty corners |
 | `custom-office-floor` | The floor image with an agent plate at each seat. Crops to the workspace on phones. |
 | `custom-agent-plate` | An agent's name tag on the floor. A button; highlights on hover, focus and selection. |
+| `custom-office-crowd` | The 17 team avatars walking the floor. Each picks a random activity (work, coffee, eating, pickleball, PS5, billiards, air hockey, arcade, smoking, lounge), walks there by the corridor and stays a while. Seated people sit on the real chairs, stools, sofas and poufs (the gaming room included) measured in `_lib/office-seats.ts`; chair backs, sofa backs, armchairs, poufs, the counter and desk edges in front of them come from `public/assets/objects/seat-occluders.png`. A seated person is drawn on the cushion; furniture covers them only where it really stands in front (a desk, table or counter top over the legs, an office chair back), never a sofa or armchair back, or they look like they sit on the floor behind it. Desks face along the diagonal. Glass walls (`_lib/office-walls.ts`) are laid back over the crowd see-through, so people behind glass show through it; the SOC office glass front is drawn there because the art has none. Sliding glass doors (`_lib/office-doors.ts`) open as someone nears. On a smoke break people hold a cigarette and puff smoke (`_lib/office-smoking.ts`). The layer is isolated so it never covers the map controls. Both seat files are generated from the floor image, so regenerate them when the floor art changes. Decorative: hidden from screen readers, clicks pass through. Spots and routes live in `_lib/office-life.ts`. |
 | `custom-agent-roster` | The agent list, grouped by role. The same selection as the floor. Off the page for now. |
 | `custom-office-object` | One object's art placed on the floor at the floor's pixel scale, named for assistive tech. |
 | `custom-sprite-frame` | One frame of a sprite sheet, placed inside an object. |
