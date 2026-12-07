@@ -2,6 +2,9 @@ import { AVATAR_IDS, FACING_ROW, SEATED_ROWS, SPRITE_SCALE } from './avatars';
 
 import { imagePxToFloor, imagePxToMeters } from './floor-plan';
 import { SEATS } from './office-seats';
+import { DARTS_GROUP, DARTS_SPOTS } from './office-darts';
+import { BILLIARDS_GROUP, BILLIARDS_SPOTS } from './office-billiards';
+import { TABLE_TENNIS_ENDS, TABLE_TENNIS_GROUP } from './office-table-tennis';
 
 import type { AvatarId, Facing } from './avatars';
 import type { FloorPoint } from './floor-plan';
@@ -17,7 +20,8 @@ export type ActivityId =
   | 'pickleball'
   | 'ps5'
   | 'billiards'
-  | 'air-hockey'
+  | 'table-tennis'
+  | 'darts'
   | 'arcade'
   | 'smoking'
   | 'lounge';
@@ -67,6 +71,8 @@ export type Spot = {
   approach?: FloorPoint;
   // Side-to-side steps while playing, in metres along y.
   shuffle?: number;
+  // Places that share a game, like the four on one pickleball court. A newcomer joins the busiest one.
+  group?: string;
   // Set on seats: how far up to draw a seated person, in metres, so the hips land on the seat.
   lift?: number;
 };
@@ -78,7 +84,8 @@ export const ACTIVITY_LABEL = {
   pickleball: 'Playing pickleball',
   ps5: 'Playing PS5',
   billiards: 'Playing billiards',
-  'air-hockey': 'Playing air hockey',
+  'table-tennis': 'Playing table tennis',
+  darts: 'Playing darts',
   arcade: 'Playing arcade games',
   smoking: 'On a smoke break',
   lounge: 'Resting in the lounge',
@@ -89,10 +96,11 @@ const ACTIVITY_SECONDS = {
   working: [45, 100],
   coffee: [12, 25],
   eating: [30, 60],
-  pickleball: [40, 80],
+  pickleball: [60, 120],
   ps5: [30, 70],
   billiards: [30, 60],
-  'air-hockey': [20, 40],
+  'table-tennis': [40, 80],
+  darts: [60, 120],
   arcade: [20, 45],
   smoking: [15, 30],
   lounge: [20, 45],
@@ -160,10 +168,15 @@ const spot = (
 
 const COURT_ROWS = [18.3, 21.3, 25.0, 28.3];
 
-const courtSpots: Spot[] = COURT_ROWS.flatMap((y) => [
-  spot(`court-${y}-w`, 'pickleball', 'courts', 20, y, 'right', { shuffle: 0.8 }),
-  spot(`court-${y}-e`, 'pickleball', 'courts', 26, y, 'left', { shuffle: 0.8 }),
-]);
+// Where players walk on and off a court. During a game the match in office-pickleball moves them.
+const COURT_SPLIT_Y = 23.2;
+const courtSpots: Spot[] = COURT_ROWS.flatMap((y) => {
+  const group = y < COURT_SPLIT_Y ? 'court-a' : 'court-b';
+  return [
+    spot(`court-${y}-w`, 'pickleball', 'courts', 20, y, 'right', { group }),
+    spot(`court-${y}-e`, 'pickleball', 'courts', 26, y, 'left', { group }),
+  ];
+});
 
 export const SPOTS: Spot[] = [
   ...seatSpots,
@@ -173,12 +186,15 @@ export const SPOTS: Spot[] = [
   spot('coffee-counter-2', 'coffee', 'cafeteria', 4.3, 1.5, 'up'),
   spot('coffee-machine-1', 'coffee', 'cafeteria', 6.8, 1.7, 'up'),
   spot('coffee-machine-2', 'coffee', 'cafeteria', 8.0, 1.7, 'up'),
-  spot('pool-1-w', 'billiards', 'rest-west', 15.6, 2.1, 'right'),
-  spot('pool-1-e', 'billiards', 'rest-west', 19.8, 1.2, 'left'),
-  spot('pool-2-s', 'billiards', 'rest-east', 27.1, 9.0, 'up'),
-  spot('pool-2-w', 'billiards', 'rest-east', 25.4, 7.1, 'right'),
-  spot('air-hockey-w', 'air-hockey', 'rest-east', 25.0, 11.0, 'right'),
-  spot('air-hockey-e', 'air-hockey', 'rest-east', 27.4, 11.0, 'left'),
+  // Pool: players arrive on the near long side; during a game office-billiards walks them round the table.
+  spot('pool-1', 'billiards', 'rest-west', BILLIARDS_SPOTS[0].x, BILLIARDS_SPOTS[0].y, 'up', { group: BILLIARDS_GROUP }),
+  spot('pool-2', 'billiards', 'rest-west', BILLIARDS_SPOTS[1].x, BILLIARDS_SPOTS[1].y, 'up', { group: BILLIARDS_GROUP }),
+  // Table tennis on the second table: one player at each short end.
+  spot('table-tennis-far', 'table-tennis', 'rest-east', TABLE_TENNIS_ENDS.far.x, TABLE_TENNIS_ENDS.far.y, 'down', { group: TABLE_TENNIS_GROUP }),
+  spot('table-tennis-near', 'table-tennis', 'rest-east', TABLE_TENNIS_ENDS.near.x, TABLE_TENNIS_ENDS.near.y, 'up', { group: TABLE_TENNIS_GROUP }),
+  // Darts: one player at the throw line, the other waiting their turn. The game moves them from here.
+  spot('darts-throw', 'darts', 'rest-east', DARTS_SPOTS.throw.x, DARTS_SPOTS.throw.y, 'up', { group: DARTS_GROUP }),
+  spot('darts-wait', 'darts', 'rest-east', DARTS_SPOTS.wait.x, DARTS_SPOTS.wait.y, 'up', { group: DARTS_GROUP }),
   spot('smoking-1', 'smoking', 'smoking', 20.9, 12.4, 'down'),
   spot('smoking-2', 'smoking', 'smoking', 23.5, 11.3, 'down'),
   spot('smoking-3', 'smoking', 'smoking', 21.5, 12.8, 'down'),
@@ -189,10 +205,11 @@ const ACTIVITY_WEIGHT = {
   working: 3,
   coffee: 1,
   eating: 1,
-  pickleball: 1,
+  pickleball: 2,
   ps5: 1,
   billiards: 1,
-  'air-hockey': 1,
+  'table-tennis': 1,
+  darts: 1,
   arcade: 1,
   smoking: 1,
   lounge: 1,
@@ -218,7 +235,11 @@ export const pickSpot = (taken: ReadonlySet<string>, current?: Spot) => {
   );
   const activity = pickWeighted(activities.length > 0 ? activities : ACTIVITIES);
   const choices = free.filter((place) => place.activity === activity);
-  return choices.length > 0 ? pickOne(choices) : current ?? SPOTS[0];
+  if (choices.length === 0) return current ?? SPOTS[0];
+  // Nobody plays alone: a newcomer joins the group that already has the most people in it.
+  const busy = (place: Spot) => (place.group ? SPOTS.filter((other) => other.group === place.group && taken.has(other.id)).length : 0);
+  const most = Math.max(...choices.map(busy));
+  return pickOne(choices.filter((place) => busy(place) === most));
 };
 
 export const stayMs = (activity: ActivityId) => {
@@ -274,6 +295,8 @@ export type Walker = {
   corridorOffset: number;
   // Metres moved so far. The walk frame follows it, so the feet keep pace with the ground.
   stride: number;
+  // Set while something other than a walk moves them, like chasing the ball on a court.
+  isStepping?: boolean;
 };
 
 const WALK_SPEED_M_PER_S = 1.3;
@@ -364,7 +387,7 @@ export const stepCrowd = (crowd: Walker[], now: number, elapsedMs: number, isRed
 };
 
 const isOnTheMove = (walker: Walker, isReducedMotion: boolean) =>
-  !isReducedMotion && (walker.isWalking || Boolean(walker.spot.shuffle));
+  !isReducedMotion && (walker.isWalking || Boolean(walker.spot.shuffle) || Boolean(walker.isStepping));
 
 export const isSeated = (walker: Walker) => !walker.isWalking && walker.spot.lift !== undefined;
 

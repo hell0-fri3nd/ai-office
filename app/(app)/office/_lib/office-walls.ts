@@ -6,14 +6,14 @@ import type { FloorPoint } from './floor-plan';
 // The glass walls on the floor, so people behind one are drawn behind it, not over it.
 // Measured on the floor image. Walls already in the art are cut from it piece by piece and laid back
 // over the crowd half see-through: invisible where nobody is behind, glass in front of whoever is.
-// isDrawn marks a wall the art doesn't have, drawn here instead: the SOC office's glass front.
+// isDrawn marks a wall the art doesn't have, drawn here instead: the SOC office's and rest area's glass fronts.
 
 type Wall = { from: FloorPoint; to: FloorPoint; heightM: number; isDrawn?: boolean };
 
 const WALLS: Wall[] = [
-  // Corridor, back side: the cafeteria's tall glass, then the rest area's rail.
+  // Corridor, back side: the cafeteria's tall glass, then the rest area's glass front (new).
   { from: { x: 0, y: 14.4 }, to: { x: 15.4, y: 14.4 }, heightM: 3.2 },
-  { from: { x: 15.4, y: 14.4 }, to: { x: 32, y: 14.4 }, heightM: 2.2 },
+  { from: { x: 15.4, y: 14.4 }, to: { x: 32, y: 14.4 }, heightM: 3.2, isDrawn: true },
   // Corridor, front side: the SOC office's glass front (new), then the court fence.
   { from: { x: 0, y: 16.2 }, to: { x: 15.4, y: 16.2 }, heightM: 3.2, isDrawn: true },
   { from: { x: 15.4, y: 16.2 }, to: { x: 32, y: 16.2 }, heightM: 2.2 },

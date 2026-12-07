@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   FLOOR_IMAGE,
@@ -10,7 +10,7 @@ import {
   isWholeFloor,
   zoomCrop,
 } from '../_lib/floor-plan';
-import { FLOOR_SETS } from '../_lib/floor-sets';
+import { FLOOR_SETS, quadrantOf } from '../_lib/floor-sets';
 import { FLOOR_QUADRANTS } from '../_lib/floor-zones';
 
 import CustomAreaPicker, { WHOLE_FLOOR_VIEW_ID } from './custom-area-picker';
@@ -72,6 +72,21 @@ const CustomOfficeView = ({ header, stats }: CustomOfficeViewProps) => {
   };
 
   const zoomBy = (factor: number) => changeCrop(zoomCrop(view.crop, factor), true);
+
+  // Escape steps back out one level: from a thing to its area, from an area (or a free view) to the
+  // whole floor. Left alone while typing, so it never fights a text field.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (viewId === WHOLE_FLOOR_VIEW_ID) return;
+      const outTo = quadrantOf(viewId)?.id ?? WHOLE_FLOOR_VIEW_ID;
+      setViewId(outTo);
+      setView({ crop: cropFor(outTo), smooth: true });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewId]);
 
   return (
     <div className='absolute inset-0'>
