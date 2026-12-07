@@ -46,3 +46,7 @@ Project docs (architecture, coding rules, design system, product plan) are in `c
 Next.js, React, Tailwind CSS, shadcn/ui, Zustand and Motion.
 
 Vibe coded in collaboration with [Claude](https://claude.ai), using [Claude Code](https://claude.com/claude-code): the layout, animations, map controls and Docker setup were built by chatting through each change.
+
+## License
+
+[MIT](LICENSE). To report a security problem, see [SECURITY.md](SECURITY.md).
