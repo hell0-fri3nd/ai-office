@@ -1,3 +1,6 @@
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+
 import { STATUS_LABEL } from '../lib/agents';
 import { AVATAR_HEIGHT_M, metersToFloorWidthPercent, projectToScreen } from '../lib/floor-plan';
 
@@ -29,8 +32,7 @@ const CustomAgentPlate = ({ agent, isVisible, isActive, isSelected, onHover, onS
       >
         <polygon points="1,0 2,0.5 1,1 0,0.5" strokeWidth={2} vectorEffect="non-scaling-stroke" />
       </svg>
-      <button
-        type="button"
+      <Button
         aria-pressed={isSelected}
         aria-label={`${agent.name} agent, ${STATUS_LABEL[agent.status]}`}
         onClick={() => onSelect(agent.id)}
@@ -38,12 +40,16 @@ const CustomAgentPlate = ({ agent, isVisible, isActive, isSelected, onHover, onS
         onPointerLeave={() => onHover(null)}
         onFocus={() => onHover(agent.id)}
         onBlur={() => onHover(null)}
-        className={`absolute left-0 flex min-h-6 -translate-x-1/2 items-center gap-1.5 px-2 font-display text-sm whitespace-nowrap shadow-[2px_2px_0_0_var(--background)] transition-transform duration-200 after:absolute after:top-full after:left-1/2 after:h-2 after:w-0.5 after:-translate-x-1/2 after:bg-inherit after:content-[''] motion-reduce:transition-none ${isActive ? 'z-10 -translate-y-0.5 bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}
+        className={cn(
+          // A name tag on a post: square, with a hard pixel shadow and a stem down to the seat.
+          "absolute left-0 h-auto min-h-6 border-0 -translate-x-1/2 gap-1.5 px-2 font-display text-sm font-normal shadow-[2px_2px_0_0_var(--background)] transition-transform duration-200 after:absolute after:top-full after:left-1/2 after:h-2 after:w-0.5 after:-translate-x-1/2 after:bg-inherit after:content-[''] active:not-aria-[haspopup]:translate-y-0 motion-reduce:transition-none",
+          isActive ? 'z-10 -translate-y-0.5 bg-primary text-primary-foreground hover:bg-primary' : 'bg-foreground text-background hover:bg-foreground',
+        )}
         style={{ bottom: `${metersToFloorWidthPercent(AVATAR_HEIGHT_M)}cqw` }}
       >
         <CustomStatusGlyph status={agent.status} />
         {agent.name}
-      </button>
+      </Button>
     </li>
   );
 };

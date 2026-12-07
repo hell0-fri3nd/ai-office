@@ -1,6 +1,10 @@
 'use client';
 
+import { Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 
 import {
   FLOOR_IMAGE,
@@ -44,12 +48,12 @@ const HUD_PANEL =
   'pointer-events-auto border-2 border-border bg-card/95 shadow-[4px_4px_0_0_var(--background)]';
 
 const BUTTON_ZOOM_STEP = 1.5;
+// A 44 px square on the pixel frame. Disabled keeps the frame plain on hover.
 const ZOOM_BUTTON =
-  'flex size-11 items-center justify-center border-2 border-border bg-background font-display text-lg text-foreground transition-colors duration-150 hover:border-foreground active:translate-y-px disabled:opacity-40 disabled:hover:border-border motion-reduce:transition-none';
+  'size-11 border-2 border-border bg-background text-foreground hover:border-foreground hover:bg-background disabled:opacity-40 motion-reduce:transition-none [&_svg:not([class*=size-])]:size-5';
 
 type CustomOfficeViewProps = {
   header: ReactNode;
-  stats: ReactNode;
 };
 
 // The whole window is the map. The floor image's dark ground matches the page, so the map reads edge
@@ -57,7 +61,7 @@ type CustomOfficeViewProps = {
 // the content) on purpose: the user asked for a full-screen game view, and at the whole-floor zoom the
 // panels only cover empty ground.
 // The agent roster (custom-agent-roster) is off the page for now.
-const CustomOfficeView = ({ header, stats }: CustomOfficeViewProps) => {
+const CustomOfficeView = ({ header }: CustomOfficeViewProps) => {
   const [viewId, setViewId] = useState(WHOLE_FLOOR_VIEW_ID);
   const [view, setView] = useState({ crop: WHOLE_FLOOR_CROP, smooth: true });
 
@@ -111,35 +115,41 @@ const CustomOfficeView = ({ header, stats }: CustomOfficeViewProps) => {
 
       {/* The panels. The layer lets clicks and drags through to the map; each panel takes its own. */}
       <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-4 md:p-6'>
+        {/* Top row: the title on the left, where to look on the right. */}
         <div className='flex items-start justify-between gap-4'>
           <div className={`${HUD_PANEL} px-4 py-3`}>{header}</div>
-          <div className={`${HUD_PANEL} hidden px-4 py-3 sm:block`}>{stats}</div>
-        </div>
-        {/* Bottom row: where to look on the left, how close on the right (thumb reach on phones). */}
-        <div className='flex items-end justify-between gap-4'>
-          <div className={`${HUD_PANEL} min-w-0 flex-1 p-2 md:flex-none`}>
+          <div className={`${HUD_PANEL} min-w-0 p-2`}>
             <CustomAreaPicker viewId={viewId} onViewSelect={selectArea} />
           </div>
-          <div role='group' aria-label='Map zoom' className={`${HUD_PANEL} flex shrink-0 flex-col gap-2 p-2`}>
-            <button
-              type='button'
+        </div>
+        {/* Bottom row: how close, on the left. */}
+        <div className='flex items-end justify-start gap-4'>
+          <ButtonGroup
+            orientation='vertical'
+            aria-label='Map zoom'
+            className={`${HUD_PANEL} shrink-0 gap-2 p-2 [&>[data-slot]~[data-slot]]:border-t-2`}
+          >
+            <Button
+              variant='outline'
+              size='icon-lg'
               aria-label='Zoom in'
               disabled={view.crop.width <= MIN_CROP_WIDTH_PX + 0.5}
               onClick={() => zoomBy(1 / BUTTON_ZOOM_STEP)}
               className={ZOOM_BUTTON}
             >
-              +
-            </button>
-            <button
-              type='button'
+              <Plus aria-hidden />
+            </Button>
+            <Button
+              variant='outline'
+              size='icon-lg'
               aria-label='Zoom out'
               disabled={isWholeFloor(view.crop)}
               onClick={() => zoomBy(BUTTON_ZOOM_STEP)}
               className={ZOOM_BUTTON}
             >
-              −
-            </button>
-          </div>
+              <Minus aria-hidden />
+            </Button>
+          </ButtonGroup>
         </div>
       </div>
     </div>

@@ -1,4 +1,7 @@
-﻿import { AGENT_GROUPS, STATUS_LABEL } from '../lib/agents';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+
+import { AGENT_GROUPS, STATUS_LABEL } from '../lib/agents';
 
 import CustomStatusGlyph from './custom-status-glyph';
 
@@ -32,15 +35,18 @@ const CustomAgentRoster = ({
               .filter((agent) => agent.group === group.id)
               .map((agent) => (
                 <li key={agent.id} className="border-b border-border">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
                     aria-pressed={agent.id === selectedAgentId}
                     onClick={() => onSelect(agent.id)}
                     onPointerEnter={() => onHover(agent.id)}
                     onPointerLeave={() => onHover(null)}
                     onFocus={() => onHover(agent.id)}
                     onBlur={() => onHover(null)}
-                    className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-l-4 px-3 py-2.5 text-left transition-colors duration-200 active:bg-border motion-reduce:transition-none ${agent.id === activeAgentId ? 'border-primary bg-card' : 'border-transparent'}`}
+                    className={cn(
+                      'grid h-auto min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-baseline justify-stretch gap-x-4 border-0 border-l-4 px-3 py-2.5 text-left font-normal whitespace-normal transition-colors duration-200 active:bg-border motion-reduce:transition-none',
+                      agent.id === activeAgentId ? 'border-primary bg-card' : 'border-transparent',
+                    )}
                   >
                     <span className="font-display text-lg">{agent.name}</span>
                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -50,7 +56,7 @@ const CustomAgentRoster = ({
                     <span className="col-span-2 text-sm text-muted-foreground">
                       {agent.duty}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
           </ul>

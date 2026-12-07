@@ -1,3 +1,20 @@
+'use client';
+
+import { ChevronDown } from 'lucide-react';
+import { Fragment, useState } from 'react';
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+
 import { FLOOR_SETS, quadrantOf, setsIn } from '../lib/floor-sets';
 import { FLOOR_QUADRANTS } from '../lib/floor-zones';
 
@@ -8,68 +25,116 @@ type CustomAreaPickerProps = {
   onViewSelect: (viewId: string) => void;
 };
 
-const AREAS = [{ id: WHOLE_FLOOR_VIEW_ID, name: 'Whole floor' }, ...FLOOR_QUADRANTS];
-
-const OPTION =
-  'min-h-11 border-2 px-3 text-left font-display text-sm transition-colors duration-150 active:translate-y-px motion-reduce:transition-none md:min-h-9';
-const optionState = (isCurrent: boolean) =>
-  isCurrent
-    ? 'border-foreground bg-foreground text-background'
-    : 'border-border text-muted-foreground hover:border-foreground hover:text-foreground';
-
 type Option = { id: string; name: string };
 
-const Options = ({ label, options, viewId, onViewSelect, className }: { label: string; options: Option[]; viewId: string; onViewSelect: (id: string) => void; className: string }) => (
-  <div role="group" aria-label={label} className={className}>
-    {options.map((option) => (
-      <button
-        key={option.id}
-        type="button"
-        aria-pressed={option.id === viewId}
-        onClick={() => onViewSelect(option.id)}
-        className={`${OPTION} ${optionState(option.id === viewId)}`}
-      >
+const AREAS: Option[] = [{ id: WHOLE_FLOOR_VIEW_ID, name: 'Whole floor' }, ...FLOOR_QUADRANTS];
+
+// The pixel look on top of the shadcn parts: a 2 px square frame, and the pressed one filled in.
+const OPTION =
+  'min-h-11 justify-start border-2 border-border px-3 font-display text-sm font-normal text-muted-foreground hover:border-foreground hover:bg-transparent hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background motion-reduce:transition-none md:min-h-9';
+// A thing in the open list: compact, since the list sits over the map.
+const THING =
+  'min-h-11 w-full justify-start px-2 font-display text-sm font-normal text-muted-foreground hover:bg-background hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background motion-reduce:transition-none md:min-h-8';
+
+// On the whole floor: the areas, as a list. The panel sits over empty ground there. Pressing the
+// pressed area again sends an empty value, which is ignored so one area always stays pressed.
+const AreaList = ({ viewId, onViewSelect }: CustomAreaPickerProps) => (
+  <ToggleGroup
+    aria-label="Show on map"
+    orientation="vertical"
+    spacing={2}
+    value={[viewId]}
+    onValueChange={(value) => value[0] && onViewSelect(value[0])}
+    className="grid w-full grid-cols-2 sm:grid-cols-3 md:flex md:flex-col"
+  >
+    {AREAS.map((option) => (
+      <ToggleGroupItem key={option.id} value={option.id} className={OPTION}>
         {option.name}
-      </button>
+      </ToggleGroupItem>
     ))}
-  </div>
+  </ToggleGroup>
 );
 
-// Where to look on the map. On the whole floor it lists the areas; inside an area it lists the things
-// in it you can zoom in on, with the way back out first (the same as the map's own clicks and Escape).
+// Where to look on the map. On the whole floor it lists the areas. Inside an area the map fills the
+// window, so the panel shrinks to a trail back out (Whole floor › area › thing) and keeps the things in
+// the area behind one button: the list only covers the map while someone is choosing from it.
+// Escape closes the list first (the popover stops the key there); only the next Escape steps out of the
+// area (custom-office-view).
 const CustomAreaPicker = ({ viewId, onViewSelect }: CustomAreaPickerProps) => {
   const area = FLOOR_QUADRANTS.find(({ id }) => id === viewId) ?? (FLOOR_SETS.some(({ id }) => id === viewId) ? quadrantOf(viewId) : undefined);
+  const thing = FLOOR_SETS.find(({ id }) => id === viewId);
   const things = area ? setsIn(area.id) : [];
+  // Which area the list is open in, so it closes by itself on the way to another area.
+  const [openIn, setOpenIn] = useState<string>();
+  const isOpen = area !== undefined && openIn === area.id;
 
-  if (!area) {
-    return (
-      <Options
-        label="Show on map"
-        options={AREAS}
-        viewId={viewId}
-        onViewSelect={onViewSelect}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:flex md:flex-col"
-      />
-    );
-  }
+  if (!area) return <AreaList viewId={viewId} onViewSelect={onViewSelect} />;
+
+  const trail: Option[] = [AREAS[0], area, ...(thing ? [thing] : [])];
+  const choose = (id: string) => {
+    setOpenIn(undefined);
+    onViewSelect(id);
+  };
 
   return (
-    <div className="flex flex-col gap-3">
-      <Options
-        label="Show on map"
-        options={[AREAS[0], area]}
-        viewId={viewId}
-        onViewSelect={onViewSelect}
-        className="grid grid-cols-2 gap-2 md:flex md:flex-col"
-      />
+    <div className="flex flex-col gap-2 px-1">
+      <Breadcrumb aria-label="Map location">
+        <BreadcrumbList className="gap-x-2 gap-y-1 font-display">
+          {trail.map((step, index) =>
+            index === trail.length - 1 ? (
+              <BreadcrumbItem key={step.id}>
+                <BreadcrumbPage aria-current="location">{step.name}</BreadcrumbPage>
+              </BreadcrumbItem>
+            ) : (
+              <Fragment key={step.id}>
+                <BreadcrumbItem>
+                  {/* A step back up the trail: reads as a link, acts as a button, with a 24 px target. */}
+                  <BreadcrumbLink
+                    render={<button type="button" />}
+                    onClick={() => choose(step.id)}
+                    className="min-h-6 underline-offset-4 hover:underline motion-reduce:transition-none"
+                  >
+                    {step.name}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </Fragment>
+            ),
+          )}
+        </BreadcrumbList>
+      </Breadcrumb>
       {things.length > 0 && (
-        <Options
-          label={`In the ${area.name}`}
-          options={things}
-          viewId={viewId}
-          onViewSelect={onViewSelect}
-          className="grid grid-cols-2 gap-2 border-t-2 border-border pt-3"
-        />
+        <Popover open={isOpen} onOpenChange={(open) => setOpenIn(open ? area.id : undefined)}>
+          <PopoverTrigger
+            render={
+              <Button variant="outline" className={`${OPTION} justify-between gap-4 bg-transparent`} />
+            }
+          >
+            Things here ({things.length})
+            <ChevronDown aria-hidden className="transition-transform group-aria-expanded/button:rotate-180 motion-reduce:transition-none" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            aria-label={`In the ${area.name}`}
+            className="w-56 gap-0 border-2 border-border p-1 shadow-[4px_4px_0_0_var(--background)] ring-0"
+          >
+            <ToggleGroup
+              aria-label={`In the ${area.name}`}
+              orientation="vertical"
+              spacing={0}
+              value={thing ? [thing.id] : []}
+              // Picking the thing already shown still closes the list.
+              onValueChange={(value) => choose(value[0] ?? viewId)}
+              className="w-full"
+            >
+              {things.map((option) => (
+                <ToggleGroupItem key={option.id} value={option.id} className={THING}>
+                  {option.name}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </PopoverContent>
+        </Popover>
       )}
     </div>
   );
