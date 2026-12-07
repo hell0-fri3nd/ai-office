@@ -960,7 +960,7 @@ const CustomOfficeCrowd = () => {
         <span
           key={`bubble-${id}`}
           ref={keepBubble(id)}
-          className="invisible absolute z-[100000] -mt-2 -translate-x-2 -translate-y-full bg-foreground px-1.5 py-0.5 text-xs whitespace-nowrap text-background shadow-[2px_2px_0_0_var(--background)] after:absolute after:top-full after:left-1 after:size-2 after:bg-foreground after:content-[''] after:[clip-path:polygon(0_0,100%_0,100%_50%,50%_50%,50%_100%,0_100%)]"
+          className="invisible absolute z-[100000] -mt-2 origin-bottom-left -translate-x-2 -translate-y-full [scale:calc(1/var(--map-zoom,1))] bg-foreground px-1.5 py-0.5 text-xs whitespace-nowrap text-background shadow-[2px_2px_0_0_var(--background)] after:absolute after:top-full after:left-1 after:size-2 after:bg-foreground after:content-[''] after:[clip-path:polygon(0_0,100%_0,100%_50%,50%_50%,50%_100%,0_100%)]"
         />
       ))}
       {SEAT_OCCLUDERS.map(({ box, depth }) => (

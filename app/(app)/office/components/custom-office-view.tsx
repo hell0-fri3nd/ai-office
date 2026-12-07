@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 
 import {
-  FLOOR_IMAGE,
   MIN_CROP_WIDTH_PX,
   WHOLE_FLOOR_CROP,
   cropForArea,
@@ -94,40 +93,34 @@ const CustomOfficeView = ({ header }: CustomOfficeViewProps) => {
 
   return (
     <div className='absolute inset-0'>
-      {/* The map: as large as the window allows at the floor's shape, centred. */}
-      <div className='absolute inset-0 flex items-center justify-center'>
-        <div
-          className='w-full'
-          style={{
-            maxWidth: `calc(100dvh * ${FLOOR_IMAGE.width} / ${FLOOR_IMAGE.height})`,
-          }}
-        >
-          <CustomOfficeFloor
-            crop={view.crop}
-            smooth={view.smooth}
-            alt={altFor(viewId, view.crop)}
-            viewId={viewId}
-            onAreaSelect={selectArea}
-            onCropChange={changeCrop}
-          />
-        </div>
-      </div>
+      {/* The map fills the window: the whole floor fits inside it, and a zoomed-in view fills it. */}
+      <CustomOfficeFloor
+        crop={view.crop}
+        smooth={view.smooth}
+        alt={altFor(viewId, view.crop)}
+        viewId={viewId}
+        onAreaSelect={selectArea}
+        onCropChange={changeCrop}
+      />
 
-      {/* The panels. The layer lets clicks and drags through to the map; each panel takes its own. */}
-      <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-4 md:p-6'>
-        {/* Top row: the title on the left, where to look on the right. */}
-        <div className='flex items-start justify-between gap-4'>
-          <div className={`${HUD_PANEL} px-4 py-3`}>{header}</div>
-          <div className={`${HUD_PANEL} min-w-0 p-2`}>
-            <CustomAreaPicker viewId={viewId} onViewSelect={selectArea} />
-          </div>
+      {/* The panels. The layer lets clicks and drags through to the map; each panel takes its own.
+          Desktop: title top-left, where to look top-right, zoom bottom-left.
+          Phone: title and zoom share the top row, and where to look is a full-width bar at the bottom,
+          within thumb reach (Fitts), with every area in view at once (recognition over recall). */}
+      <div className='pointer-events-none absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-3 md:gap-4 md:p-6'>
+        <div className={`${HUD_PANEL} col-start-1 row-start-1 self-start justify-self-start px-3 py-2 md:px-4 md:py-3`}>
+          {header}
         </div>
-        {/* Bottom row: how close, on the left. */}
-        <div className='flex items-end justify-start gap-4'>
+        <div
+          className={`${HUD_PANEL} col-span-2 col-start-1 row-start-3 min-w-0 p-2 md:col-span-1 md:col-start-2 md:row-start-1 md:self-start md:justify-self-end`}
+        >
+          <CustomAreaPicker viewId={viewId} onViewSelect={selectArea} />
+        </div>
+        <div className='col-start-2 row-start-1 self-start md:col-start-1 md:row-start-3 md:self-end'>
           <ButtonGroup
             orientation='vertical'
             aria-label='Map zoom'
-            className={`${HUD_PANEL} shrink-0 gap-2 p-2 [&>[data-slot]~[data-slot]]:border-t-2`}
+            className={`${HUD_PANEL} shrink-0 gap-2 p-2 max-md:flex-row [&>[data-slot]~[data-slot]]:border-t-2`}
           >
             <Button
               variant='outline'

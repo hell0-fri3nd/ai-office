@@ -13,7 +13,7 @@ const OfficePage = () => (
     <CustomOfficeView
       header={
         <header>
-          <h1 className="font-display text-3xl">AI Office</h1>
+          <h1 className="whitespace-nowrap font-display text-2xl md:text-3xl">AI Office</h1>
         </header>
       }
     />

@@ -87,15 +87,6 @@ export const cropForArea = ({ x0, y0, x1, y1 }: FloorRect): ImageRect => {
   };
 };
 
-export const cropLayout = (crop: ImageRect) => {
-  const scale = FLOOR_IMAGE.width / crop.width;
-  return {
-    widthPercent: scale * 100,
-    leftPercent: (-crop.x / FLOOR_IMAGE.width) * scale * 100,
-    topPercent: (-crop.y / FLOOR_IMAGE.height) * scale * 100,
-  };
-};
-
 // Free zoom and pan: the frame keeps the image's aspect ratio and never leaves the image.
 export const MIN_CROP_WIDTH_PX = 320;
 const ASPECT = FLOOR_IMAGE.width / FLOOR_IMAGE.height;

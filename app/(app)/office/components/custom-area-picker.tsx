@@ -45,10 +45,11 @@ const AreaList = ({ viewId, onViewSelect }: CustomAreaPickerProps) => (
     spacing={2}
     value={[viewId]}
     onValueChange={(value) => value[0] && onViewSelect(value[0])}
-    className="grid w-full grid-cols-2 sm:grid-cols-3 md:flex md:flex-col"
+    // Phone: the areas wrap into rows that fill the bottom bar. Desktop: one column.
+    className="w-full max-md:flex-row! max-md:flex-wrap"
   >
     {AREAS.map((option) => (
-      <ToggleGroupItem key={option.id} value={option.id} className={OPTION}>
+      <ToggleGroupItem key={option.id} value={option.id} className={`${OPTION} max-md:grow`}>
         {option.name}
       </ToggleGroupItem>
     ))}
