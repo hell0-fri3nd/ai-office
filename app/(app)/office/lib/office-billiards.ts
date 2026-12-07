@@ -1,4 +1,5 @@
-import { projectRaisedToImagePx } from './floor-plan';
+import { SPRITE_SCALE } from './avatars';
+import { imagePxToMeters, projectRaisedToImagePx } from './floor-plan';
 
 import type { AvatarId, Facing } from './avatars';
 import type { FloorPoint } from './floor-plan';
@@ -29,9 +30,10 @@ export const POOL_COLOURS = {
   butt: '#3a2416',
 } as const;
 
-const BALL_COLOURS = ['#f4f1e8', '#e8c33a', '#2f5fb8', '#c8362e', '#6b3fa0', '#e07a2a', '#1a1a1a'] as const;
-export const POOL_BALL_COUNT = BALL_COLOURS.length;
-export const poolBallColour = (index: number) => BALL_COLOURS[index];
+// The cue ball, then balls 1 to 8 as solids; 9 to 15 are the same colours as stripes.
+const BALL_COLOURS = ['#f4f1e8', '#e8c33a', '#2f5fb8', '#c8362e', '#6b3fa0', '#e07a2a', '#2f8f4a', '#7a2630', '#1a1a1a'] as const;
+export const POOL_BALL_COUNT = 16;
+export const poolBallLook = (index: number) => ({ colour: BALL_COLOURS[index > 8 ? index - 8 : index], isStriped: index > 8 });
 
 // Ball positions are kept on the cloth: u along the table's length (x), v across it (y), in metres.
 type Vec = { u: number; v: number };
@@ -67,12 +69,18 @@ const rotate = (a: Vec, angle: number): Vec => ({ u: a.u * Math.cos(angle) - a.v
 
 const toFloor = ({ u, v }: Vec): FloorPoint => ({ x: POOL_TABLE.x0 + u, y: POOL_TABLE.y0 + v });
 
-// A fresh rack: the cue ball on the head spot, the coloured balls in a triangle at the foot.
+// A fresh rack: the cue ball on the head spot, the fifteen in a triangle at the foot with the 8 in the
+// middle and a solid and a stripe in the back corners. Each ball sits at its own number.
+const RACK_ROWS = [[1], [9, 2], [10, 8, 3], [11, 7, 14, 4], [5, 13, 15, 6, 12]] as const;
 const rack = (): Ball[] => {
   const gap = BALL_RADIUS_M * 2.02;
-  const rows = [[0], [-0.5, 0.5], [-1, 0, 1]];
-  const triangle = rows.flatMap((row, r) => row.map((offset) => ({ u: FOOT_SPOT.u + r * gap * 0.87, v: FOOT_SPOT.v + offset * gap })));
-  return [HEAD_SPOT, ...triangle].map((at) => ({ at: { ...at }, velocity: { u: 0, v: 0 }, isPotted: false }));
+  const spots: Vec[] = [HEAD_SPOT];
+  RACK_ROWS.forEach((row, r) =>
+    row.forEach((ball, i) => {
+      spots[ball] = { u: FOOT_SPOT.u + r * gap * 0.87, v: FOOT_SPOT.v + (i - (row.length - 1) / 2) * gap };
+    }),
+  );
+  return spots.map((at) => ({ at: { ...at }, velocity: { u: 0, v: 0 }, isPotted: false }));
 };
 
 // --- Walking round the table ---------------------------------------------------------------------
@@ -105,6 +113,8 @@ const loopDistance = ({ x, y }: FloorPoint) => {
 };
 
 const WALK_M_PER_S = 1.1;
+// Waiting players keep this far from where the shooter stands, so the two don't overlap.
+const STAND_CLEAR_M = 1.2;
 
 const faceTowards = (from: FloorPoint, to: FloorPoint): Facing => {
   const dx = to.x - from.x;
@@ -365,7 +375,7 @@ export const stepBilliards = (game: Billiards, crowd: readonly Walker[], now: nu
       // Waiting players go home if they are about to leave, and step out of the shooter's way.
       let goal: FloorPoint = isLeavingSoon(player, now) ? player.spot.at : player.position;
       const shooterGoal = game.standAt;
-      if (!isLeavingSoon(player, now) && shooterGoal && Math.hypot(shooterGoal.x - player.position.x, shooterGoal.y - player.position.y) < 0.8) {
+      if (!isLeavingSoon(player, now) && shooterGoal && Math.hypot(shooterGoal.x - player.position.x, shooterGoal.y - player.position.y) < STAND_CLEAR_M) {
         goal = loopPoint(loopDistance(shooterGoal) + LOOP_LENGTH / 2);
       }
       const arrived = walkTowards(player, goal, elapsedMs);
@@ -378,6 +388,7 @@ export const stepBilliards = (game: Billiards, crowd: readonly Walker[], now: nu
     }
     if (game.phase === 'walk' && game.standAt) {
       if (walkTowards(player, game.standAt, elapsedMs)) {
+        player.facing = faceTowards(player.position, toFloor(game.balls[0].at));
         game.phase = 'aim';
         game.phaseUntil = now + between(...AIM_MS);
       }
@@ -413,6 +424,9 @@ export const poolBallsAt = (game: Billiards) =>
   game.balls.map((ball) => (ball.isPotted ? undefined : projectRaisedToImagePx(toFloor(ball.at), POOL_TABLE.heightM + BALL_RADIUS_M)));
 
 const CUE_LENGTH_M = 1.45;
+const CUE_RISE_M = 0.14;
+const BRIDGE_M = 0.27;
+const REACH_M = 0.5;
 const CUE_HELD_AT_M = 0.95;
 
 // The shooter's cue, tip near the cue ball: drawn back and forth while aiming, through the ball on the
@@ -430,16 +444,107 @@ export const cueOf = (game: Billiards, now: number, isReducedMotion: boolean) =>
   const butt = sub(tip, scale(game.aim, CUE_LENGTH_M));
   const tipHeight = POOL_TABLE.heightM + BALL_RADIUS_M;
   const grip = sub(tip, scale(game.aim, CUE_LENGTH_M * 0.6));
+  // The bridge hand stays put on the cloth while the cue slides through it; the back hand holds the cue
+  // just behind the shooter.
+  const standAt = game.standAt ? { u: game.standAt.x - POOL_TABLE.x0, v: game.standAt.y - POOL_TABLE.y0 } : cue;
+  // Within arm's reach of the shooter, however far the cue ball is from the rail.
+  const bridge = sub(cue, scale(game.aim, Math.max(BRIDGE_M, length(sub(standAt, cue)) - REACH_M)));
+  const backFromTip = length(sub(standAt, tip)) + 0.12;
   return {
     shooter: game.shooter,
     tip: projectRaisedToImagePx(toFloor(tip), tipHeight),
-    grip: projectRaisedToImagePx(toFloor(grip), tipHeight + 0.08),
-    butt: projectRaisedToImagePx(toFloor(butt), tipHeight + 0.14),
+    grip: projectRaisedToImagePx(toFloor(grip), tipHeight + CUE_RISE_M * 0.6),
+    butt: projectRaisedToImagePx(toFloor(butt), tipHeight + CUE_RISE_M),
+    bridge: projectRaisedToImagePx(toFloor(bridge), tipHeight),
+    backHand: projectRaisedToImagePx(toFloor(sub(tip, scale(game.aim, backFromTip))), tipHeight + (CUE_RISE_M * backFromTip) / CUE_LENGTH_M),
   };
+};
+
+export type AimedCue = NonNullable<ReturnType<typeof cueOf>>;
+
+// Where the shooter's shoulders are on the leaning frames, in sprite pixels: the front arm reaches to the
+// bridge, the back arm to the grip.
+const SHOULDERS_PX: Record<Facing, readonly [readonly [number, number], readonly [number, number]]> = {
+  right: [[19, 16], [16, 16]],
+  left: [[13, 16], [16, 16]],
+  down: [[11, 17], [21, 17]],
+  up: [[21, 16], [11, 16]],
+};
+const SPRITE_FRAME_PX = 32;
+const SPRITE_FEET_ROW = 30;
+
+export const shooterArms = (walker: Walker, aimed: AimedCue) => {
+  const feet = projectRaisedToImagePx(walker.position, 0);
+  const shoulder = ([column, row]: readonly [number, number]) => ({
+    x: feet.x + (column - SPRITE_FRAME_PX / 2 + 0.5) * SPRITE_SCALE,
+    y: feet.y - (SPRITE_FEET_ROW - row) * SPRITE_SCALE,
+  });
+  const [front, back] = SHOULDERS_PX[walker.facing];
+  return { front: { shoulder: shoulder(front), hand: aimed.bridge }, back: { shoulder: shoulder(back), hand: aimed.backHand } };
+};
+
+// The team's sleeves and skin, taken from their sprites, for the arms drawn reaching to the cue.
+export const ARM_EDGE = '#1e1a26';
+export const ARM_COLOURS: Record<AvatarId, { sleeve: string; skin: string }> = {
+  t01: { sleeve: '#f2f2f6', skin: '#f2cca6' },
+  t02: { sleeve: '#6a6e78', skin: '#d8a272' },
+  t03: { sleeve: '#34aa5c', skin: '#f2cca6' },
+  t04: { sleeve: '#b2c6b0', skin: '#f2cca6' },
+  t05: { sleeve: '#627842', skin: '#f2cca6' },
+  t06: { sleeve: '#627842', skin: '#d8a272' },
+  t07: { sleeve: '#2e2e3a', skin: '#f2cca6' },
+  t08: { sleeve: '#2e2e3a', skin: '#f2cca6' },
+  t09: { sleeve: '#2e2e3a', skin: '#d8a272' },
+  t10: { sleeve: '#2e2e3a', skin: '#d8a272' },
+  t11: { sleeve: '#2e2e3a', skin: '#d8a272' },
+  t12: { sleeve: '#eee8d6', skin: '#d8a272' },
+  t13: { sleeve: '#f2f2f6', skin: '#f2cca6' },
+  t14: { sleeve: '#f2f2f6', skin: '#f2cca6' },
+  t15: { sleeve: '#2e2e3a', skin: '#d8a272' },
+  t16: { sleeve: '#2e2e3a', skin: '#d8a272' },
+  t17: { sleeve: '#cce8c8', skin: '#f2cca6' },
+};
+
+// The shooter leans over the rail: one frame per facing (down, left, right, up), one row per avatar.
+export const LEAN_SHEET = { src: '/assets/avatars/billiards-lean.png', columns: 4 } as const;
+
+// The table (rails and all) hides the part of anyone behind it that is lower than the rail top: for
+// each column of their sprite, follow the line of sight towards the viewer and see where it meets the
+// table. Returns a clip-path for their sprite, or nothing when the table hides none of them.
+const RAIL_M = 0.15;
+const RAIL_TOP_M = 0.87;
+const CLIP_COLUMNS = 16;
+
+const hiddenBelowM = (feet: FloorPoint, offsetPx: number, isBehind: boolean) => {
+  const sideways = imagePxToMeters(offsetPx) / 2;
+  const x = feet.x + sideways;
+  const y = feet.y - sideways;
+  const enter = Math.max(POOL_TABLE.x0 - RAIL_M - x, POOL_TABLE.y0 - RAIL_M - y);
+  const leave = Math.min(POOL_TABLE.x1 + RAIL_M - x, POOL_TABLE.y1 + RAIL_M - y);
+  if (enter > leave || leave < 0) return 0;
+  // The flat sprite's edge can reach under the table: hidden if they stand behind it, not if in front.
+  if (enter <= 0) return isBehind ? RAIL_TOP_M : 0;
+  return Math.max(RAIL_TOP_M - enter, 0);
+};
+
+export const tableClipPath = (feet: FloorPoint, liftM: number) => {
+  const isBehind = hiddenBelowM(feet, 0, false) > 0;
+  const edges = Array.from({ length: CLIP_COLUMNS + 1 }, (_, i) => {
+    const column = (i * SPRITE_FRAME_PX) / CLIP_COLUMNS;
+    const hidden = Math.max(0, hiddenBelowM(feet, (column - SPRITE_FRAME_PX / 2) * SPRITE_SCALE, isBehind) - liftM);
+    const row = SPRITE_FEET_ROW - hidden / imagePxToMeters(SPRITE_SCALE);
+    const y = hidden === 0 ? 100 : Math.min(100, Math.max(0, (row / SPRITE_FRAME_PX) * 100));
+    return { x: (column / SPRITE_FRAME_PX) * 100, y, hidden };
+  });
+  if (edges.every(({ hidden }) => hidden === 0)) return undefined;
+  const cut = edges.reverse().map(({ x, y }) => `${x.toFixed(1)}% ${y.toFixed(1)}%`);
+  return `polygon(0% 0%, 100% 0%, ${cut.join(', ')})`;
 };
 
 // Everyone else holds their cue upright beside them.
 export const restingCueOf = (walker: Walker) => {
   const foot = { x: walker.position.x + 0.12, y: walker.position.y - 0.12 };
-  return { bottom: projectRaisedToImagePx(foot, 0.02), top: projectRaisedToImagePx(foot, CUE_HELD_AT_M + 0.55), grip: projectRaisedToImagePx(foot, CUE_HELD_AT_M) };
+  // Behind the table, the cue stops where the table hides it, like its holder.
+  const hidden = hiddenBelowM(foot, 0, hiddenBelowM(walker.position, 0, false) > 0);
+  return { bottom: projectRaisedToImagePx(foot, Math.max(0.02, hidden)), top: projectRaisedToImagePx(foot, CUE_HELD_AT_M + 0.55), grip: projectRaisedToImagePx(foot, CUE_HELD_AT_M) };
 };

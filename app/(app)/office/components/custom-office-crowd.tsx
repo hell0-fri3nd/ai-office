@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { AVATAR_IDS, SPRITE_SCALE, avatarSheet } from '../lib/avatars';
+import { AVATAR_IDS, FACING_ROW, SPRITE_SCALE, avatarSheet } from '../lib/avatars';
 import { FLOOR_IMAGE, imagePxToFloor, projectRaisedToImagePx } from '../lib/floor-plan';
 import { DOORS, DOOR_TRAVEL_MS, doorShape, isSomeoneAt } from '../lib/office-doors';
 import { isSeated, liftOf, spriteCell, startCrowd, stepCrowd } from '../lib/office-life';
@@ -11,17 +11,23 @@ import { lineOf, startChats, stepChats } from '../lib/office-chat';
 import { DART_COLOURS, DART_CORNER_BOX, cornerOf, dartInFlight, dartsLineOf, drawDartCorner, startDarts, stepDarts } from '../lib/office-darts';
 import { BALL_COLOUR, CALL_POSTS, COURTS, PADDLE_FACES, PADDLE_GRIP, PADDLE_SIZE, ballsOf, callsOf, isPlaying, paddleAt, scoreOf, startCourts, stepCourts } from '../lib/office-pickleball';
 import { PS5_CANVAS, PS5_FIGHTER_SHEET, PS5_SCREEN, drawFight, isGaming, startFight, stepFight, stillFight } from '../lib/office-ps5';
+import { ARCADE_CANVAS, ARCADE_GAMES, ARCADE_SCREENS, arcadeSheetSrc, drawArcadeScreen, startArcade, stepArcade } from '../lib/office-arcade';
 import {
+  ARM_COLOURS,
+  ARM_EDGE,
+  LEAN_SHEET,
   POOL_ART,
   POOL_BALL_COUNT,
   POOL_COLOURS,
   cueOf,
   isPlayingBilliards,
-  poolBallColour,
+  poolBallLook,
   poolBallsAt,
   restingCueOf,
+  shooterArms,
   startBilliards,
   stepBilliards,
+  tableClipPath,
 } from '../lib/office-billiards';
 import { SEAT_OCCLUDERS } from '../lib/office-seats';
 import {
@@ -39,13 +45,16 @@ import {
   tableTennisBall,
   tablePaddleAt,
 } from '../lib/office-table-tennis';
+import { CUP_SIZE, CUP_SRC, WISP_COUNT, WISP_SIZE, cupPose } from '../lib/office-coffee';
 import { PUFF_COUNT, smokingPose } from '../lib/office-smoking';
 import { WALL_PIECES, wallOutline } from '../lib/office-walls';
 
+import type { CSSProperties } from 'react';
 import type { AvatarId } from '../lib/avatars';
-import type { Billiards } from '../lib/office-billiards';
+import type { AimedCue, Billiards } from '../lib/office-billiards';
 import type { Door } from '../lib/office-doors';
 import type { Fight, SpriteSheet } from '../lib/office-ps5';
+import type { Arcade, ArcadeGameId, ArcadeSheets } from '../lib/office-arcade';
 import type { WallPiece } from '../lib/office-walls';
 import type { FloorPoint } from '../lib/floor-plan';
 import type { Walker } from '../lib/office-life';
@@ -89,6 +98,74 @@ const drawPaddle = ({ face, grip }: PaddleParts, at: { x: number; y: number; col
 // The ball is about 3 sprite pixels across, with a shadow on the court under it.
 const BALL_PX = 3 * SPRITE_SCALE;
 type BallParts = { ball?: HTMLSpanElement; shadow?: HTMLSpanElement };
+
+// A takeaway coffee: one in the hand (inside the sprite) and one for the table (on the floor), each with
+// its steam. Only one shows at a time.
+type CupParts = { cup?: HTMLSpanElement; wisps: (HTMLSpanElement | undefined)[] };
+type CupPair = { hand: CupParts; table: CupParts };
+const STEAM_COLOUR = '#f4f2ee';
+// The cup on a table is drawn at sprite scale, its bottom middle on the spot.
+const TABLE_CUP_PX = { width: CUP_SIZE.width * SPRITE_SCALE, height: CUP_SIZE.height * SPRITE_SCALE };
+
+const drawSteam = ({ wisps }: CupParts, steam: { x: number; y: number; opacity: number }[]) => {
+  wisps.forEach((wisp, i) => {
+    const shape = steam[i];
+    if (!wisp) return;
+    wisp.style.visibility = shape ? 'inherit' : 'hidden';
+    if (!shape) return;
+    wisp.style.left = share(shape.x, CUP_SIZE.width);
+    wisp.style.top = share(shape.y, CUP_SIZE.height);
+    wisp.style.opacity = String(shape.opacity);
+  });
+};
+
+// A cup put down sits above the desk or table pieces drawn over seated people.
+const tableCupDepth = (px: { x: number; y: number }, under: FloorPoint) => {
+  const left = px.x - TABLE_CUP_PX.width / 2;
+  const top = px.y - TABLE_CUP_PX.height;
+  const covering = SEAT_OCCLUDERS.filter(
+    ({ box }) => left < box.x + box.width && left + TABLE_CUP_PX.width > box.x && top < box.y + box.height && px.y > box.y,
+  ).map(({ depth }) => Number(depthOf(imagePxToFloor(depth))));
+  return String(Math.max(Number(depthOf(under)), ...covering) + 1);
+};
+
+const drawCup = ({ hand, table }: CupPair, walker: Walker, now: number, isReducedMotion: boolean) => {
+  const pose = cupPose(walker, now, isReducedMotion);
+  if (hand.cup) {
+    hand.cup.style.visibility = pose?.place === 'hand' ? 'inherit' : 'hidden';
+    if (pose?.place === 'hand') {
+      hand.cup.style.left = framePercent(pose.x);
+      hand.cup.style.top = framePercent(pose.y);
+      hand.cup.style.transform = pose.isMirrored ? 'scaleX(-1)' : '';
+      drawSteam(hand, pose.steam);
+    }
+  }
+  if (table.cup) {
+    table.cup.style.visibility = pose?.place === 'table' ? 'visible' : 'hidden';
+    if (pose?.place === 'table') {
+      table.cup.style.left = share(pose.px.x - TABLE_CUP_PX.width / 2, FLOOR_IMAGE.width);
+      table.cup.style.top = share(pose.px.y - TABLE_CUP_PX.height, FLOOR_IMAGE.height);
+      table.cup.style.zIndex = tableCupDepth(pose.px, pose.under);
+      drawSteam(table, pose.steam);
+    }
+  }
+};
+
+// The cup and its wisps of steam. Placed and sized by whoever holds it.
+type KeepCupPart = (part: 'cup' | number) => (element: HTMLSpanElement | null) => void;
+
+const CupSprite = ({ keepPart, style }: { keepPart: KeepCupPart; style: CSSProperties }) => (
+  <span ref={keepPart('cup')} className="invisible absolute [image-rendering:pixelated]" style={{ ...style, backgroundImage: `url(${CUP_SRC})`, backgroundSize: '100% 100%' }}>
+    {Array.from({ length: WISP_COUNT }, (_, i) => (
+      <span
+        key={i}
+        ref={keepPart(i)}
+        className="invisible absolute"
+        style={{ width: share(WISP_SIZE.width, CUP_SIZE.width), height: share(WISP_SIZE.height, CUP_SIZE.height), background: STEAM_COLOUR }}
+      />
+    ))}
+  </span>
+);
 
 const drawSmoke = ({ cigarette, puffs }: SmokeParts, walker: Walker, now: number, isReducedMotion: boolean) => {
   const pose = smokingPose(walker, now, isReducedMotion);
@@ -266,6 +343,35 @@ const drawPs5 = (screen: HTMLCanvasElement, sheet: SpriteSheet | undefined, figh
   return current;
 };
 
+// A PNG sprite sheet read into raw pixels, so the screens can be painted pixel by pixel.
+const loadSheet = (src: string, onLoad: (sheet: SpriteSheet) => void) => {
+  const image = new Image();
+  image.onload = () => {
+    const reader = document.createElement('canvas').getContext('2d');
+    if (!reader) return;
+    reader.canvas.width = image.width;
+    reader.canvas.height = image.height;
+    reader.drawImage(image, 0, 0);
+    const { data, width, height } = reader.getImageData(0, 0, image.width, image.height);
+    onLoad({ pixels: data, width, height });
+  };
+  image.src = src;
+};
+
+// The arcade cabinets run their games all the time, like an arcade's demo mode. With reduced motion
+// each screen paints once and holds; until its sheet loads, the art's own screen shows.
+const drawArcade = (screens: ReadonlyMap<ArcadeGameId, HTMLCanvasElement>, arcade: Arcade, sheets: ArcadeSheets, now: number, isReducedMotion: boolean) => {
+  if (!isReducedMotion) stepArcade(arcade, now);
+  screens.forEach((screen, game) => {
+    const isReady = Boolean(sheets[game]);
+    const isPainted = screen.style.visibility === 'inherit';
+    screen.style.visibility = isReady ? 'inherit' : 'hidden';
+    if (!isReady || (isReducedMotion && isPainted)) return;
+    const context = screen.getContext('2d');
+    if (context) drawArcadeScreen(context, arcade, game, sheets, now);
+  });
+};
+
 // Table tennis: a red rubber paddle with a short wooden handle, and a small white ball with its shadow
 // on the table top or the floor below it.
 type TablePaddleParts = { face?: HTMLSpanElement; handle?: HTMLSpanElement };
@@ -329,8 +435,25 @@ const TableTennisTable = () => {
 };
 
 // Pool: each player's cue, aimed at the cue ball by whoever is shooting and held upright by the rest.
-type CueParts = { svg: SVGSVGElement; shaft: SVGLineElement; butt: SVGLineElement };
+// The shooter's arms reach from the shoulders to the hands on the cue: the back arm and the cue sit
+// behind the body, the front arm (out to the bridge on the cloth) in front of it.
+type CueParts = {
+  svg: SVGSVGElement;
+  shaft: SVGLineElement;
+  butt: SVGLineElement;
+  backEdge: SVGPolylineElement;
+  backSleeve: SVGPolylineElement;
+  backHand: SVGRectElement;
+  reach: SVGSVGElement;
+  frontEdge: SVGPolylineElement;
+  frontSleeve: SVGPolylineElement;
+  frontHand: SVGRectElement;
+};
 type Px = { x: number; y: number };
+type Arm = { edge: SVGPolylineElement; sleeve: SVGPolylineElement; hand: SVGRectElement };
+
+const CUE_PARTS = ['svg', 'shaft', 'butt', 'backEdge', 'backSleeve', 'backHand', 'reach', 'frontEdge', 'frontSleeve', 'frontHand'] as const;
+const HAND_PX = 1.6;
 
 const setLine = (line: SVGLineElement, a: Px, b: Px) => {
   line.setAttribute('x1', a.x.toFixed(1));
@@ -339,54 +462,93 @@ const setLine = (line: SVGLineElement, a: Px, b: Px) => {
   line.setAttribute('y2', b.y.toFixed(1));
 };
 
+const drawArm = ({ edge, sleeve, hand }: Arm, from: Px, to: Px) => {
+  const points = `${from.x.toFixed(1)},${from.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+  edge.setAttribute('points', points);
+  sleeve.setAttribute('points', points);
+  hand.setAttribute('x', (to.x - HAND_PX / 2).toFixed(1));
+  hand.setAttribute('y', (to.y - HAND_PX / 2).toFixed(1));
+};
+
 const POOL_TOP_DEPTH = Number(depthOf(POOL_ART.depthAt));
 
-const drawCue = ({ svg, shaft, butt }: CueParts, walker: Walker, aimed: ReturnType<typeof cueOf>) => {
+// Anyone the table partly hides, and the shooter, are drawn over the cloth with their lower part cut
+// away where the table is in front of them. The shooter leans in over the rail.
+const LEAN_SIZE = `${LEAN_SHEET.columns * 100}% ${AVATAR_IDS.length * 100}%`;
+const SHEET_SIZE = `${SHEET_COLUMNS * 100}% ${SHEET_ROWS * 100}%`;
+
+const drawAtPoolTable = ({ body, frame }: Sprite, walker: Walker, isLeaning: boolean) => {
+  const clip = tableClipPath(walker.position, liftOf(walker));
+  if (body.style.clipPath !== (clip ?? '')) body.style.clipPath = clip ?? '';
+  if (clip || isLeaning) body.style.zIndex = String(Math.max(Number(depthOf(walker.position)), POOL_TOP_DEPTH + 2));
+  if (frame.dataset.lean !== String(isLeaning)) {
+    frame.dataset.lean = String(isLeaning);
+    frame.style.backgroundImage = `url(${isLeaning ? LEAN_SHEET.src : avatarSheet(walker.id).src})`;
+    frame.style.backgroundSize = isLeaning ? LEAN_SIZE : SHEET_SIZE;
+  }
+  if (isLeaning) {
+    frame.style.backgroundPosition = `${sheetPercent(FACING_ROW[walker.facing], LEAN_SHEET.columns)} ${sheetPercent(AVATAR_IDS.indexOf(walker.id), AVATAR_IDS.length)}`;
+  }
+};
+
+const drawCue = (parts: CueParts, walker: Walker, aimed: AimedCue | undefined, bodyDepth: number) => {
+  const { svg, shaft, butt, reach } = parts;
   const isOn = isPlayingBilliards(walker);
+  const isShooting = isOn && aimed?.shooter === walker.id;
   svg.style.visibility = isOn ? 'visible' : 'hidden';
+  reach.style.visibility = isShooting ? 'visible' : 'hidden';
+  [parts.backEdge, parts.backSleeve, parts.backHand].forEach((part) => (part.style.visibility = isShooting ? 'inherit' : 'hidden'));
   if (!isOn) return;
-  if (aimed && aimed.shooter === walker.id) {
+  if (aimed && isShooting) {
     setLine(shaft, aimed.tip, aimed.grip);
     setLine(butt, aimed.grip, aimed.butt);
-    // Over the table and its balls, under anyone standing in front of the table.
-    svg.style.zIndex = String(POOL_TOP_DEPTH + 2);
+    const arms = shooterArms(walker, aimed);
+    drawArm({ edge: parts.backEdge, sleeve: parts.backSleeve, hand: parts.backHand }, arms.back.shoulder, arms.back.hand);
+    drawArm({ edge: parts.frontEdge, sleeve: parts.frontSleeve, hand: parts.frontHand }, arms.front.shoulder, arms.front.hand);
+    svg.style.zIndex = String(bodyDepth - 1);
+    // From behind, both arms reach away past the body; otherwise the bridge arm is in front of it.
+    reach.style.zIndex = String(walker.facing === 'up' ? bodyDepth - 1 : bodyDepth + 1);
     return;
   }
   const resting = restingCueOf(walker);
   setLine(shaft, resting.top, resting.grip);
   setLine(butt, resting.grip, resting.bottom);
-  svg.style.zIndex = String(Number(depthOf(walker.position)) + 1);
+  svg.style.zIndex = String(bodyDepth + 1);
 };
 
-const drawPoolBalls = (balls: ReadonlyMap<number, SVGRectElement>, game: Billiards) => {
+// Balls are drawn about their real size, 1.7 px across: solids in their colour, stripes white with a band.
+const POOL_BALL_PX = 1.7;
+
+const drawPoolBalls = (balls: ReadonlyMap<number, SVGGElement>, game: Billiards) => {
   poolBallsAt(game).forEach((at, index) => {
     const ball = balls.get(index);
     if (!ball) return;
     ball.style.visibility = at ? 'visible' : 'hidden';
-    if (!at) return;
-    ball.setAttribute('x', (at.x - POOL_BALL_PX / 2).toFixed(1));
-    ball.setAttribute('y', (at.y - POOL_BALL_PX / 2).toFixed(1));
+    if (at) ball.setAttribute('transform', `translate(${(at.x - POOL_BALL_PX / 2).toFixed(1)} ${(at.y - POOL_BALL_PX / 2).toFixed(1)})`);
   });
 };
 
-const POOL_BALL_PX = 2;
-
 // The table's cloth redrawn without the balls painted on it, its pockets, and the balls in play.
-const PoolTable = ({ keepBall }: { keepBall: (index: number) => (element: SVGRectElement | null) => void }) => (
+const PoolTable = ({ keepBall }: { keepBall: (index: number) => (element: SVGGElement | null) => void }) => (
   <svg
     className="absolute inset-0 size-full"
     viewBox={`0 0 ${FLOOR_IMAGE.width} ${FLOOR_IMAGE.height}`}
     preserveAspectRatio="none"
-    shapeRendering="crispEdges"
     style={{ zIndex: POOL_TOP_DEPTH }}
   >
-    <polygon points={toPoints([...POOL_ART.cloth])} fill={POOL_COLOURS.cloth} />
+    <polygon points={toPoints([...POOL_ART.cloth])} fill={POOL_COLOURS.cloth} shapeRendering="crispEdges" />
     {POOL_ART.pockets.map((pocket, i) => (
-      <rect key={i} x={pocket.x - 1.5} y={pocket.y - 1} width={3} height={2} fill={POOL_COLOURS.pocket} />
+      <rect key={i} x={pocket.x - 1.5} y={pocket.y - 1} width={3} height={2} fill={POOL_COLOURS.pocket} shapeRendering="crispEdges" />
     ))}
-    {Array.from({ length: POOL_BALL_COUNT }, (_, i) => (
-      <rect key={`ball-${i}`} ref={keepBall(i)} width={POOL_BALL_PX} height={POOL_BALL_PX} fill={poolBallColour(i)} />
-    ))}
+    {Array.from({ length: POOL_BALL_COUNT }, (_, i) => {
+      const { colour, isStriped } = poolBallLook(i);
+      return (
+        <g key={`ball-${i}`} ref={keepBall(i)}>
+          <rect width={POOL_BALL_PX} height={POOL_BALL_PX} fill={isStriped ? poolBallLook(0).colour : colour} />
+          {isStriped && <rect y={POOL_BALL_PX * 0.3} width={POOL_BALL_PX} height={POOL_BALL_PX * 0.4} fill={colour} />}
+        </g>
+      );
+    })}
   </svg>
 );
 
@@ -406,16 +568,18 @@ const CustomOfficeCrowd = () => {
   const sprites = useRef(new Map<AvatarId, Partial<Sprite>>());
   const doors = useRef(new Map<string, Partial<DoorParts>>());
   const smoke = useRef(new Map<AvatarId, SmokeParts>());
+  const cups = useRef(new Map<AvatarId, CupPair>());
   const paddles = useRef(new Map<AvatarId, PaddleParts>());
   const balls = useRef(new Map<number, BallParts>());
   const calls = useRef(new Map<number, SVGTextElement>());
   const bubbles = useRef(new Map<AvatarId, HTMLSpanElement>());
   const tv = useRef<HTMLCanvasElement>(null);
+  const arcadeScreens = useRef(new Map<ArcadeGameId, HTMLCanvasElement>());
   const dartCorner = useRef<HTMLCanvasElement>(null);
   const flyingDart = useRef<HTMLSpanElement>(null);
   const tablePaddles = useRef(new Map<AvatarId, TablePaddleParts>());
   const tableBall = useRef(new Map<'ball', TableBallParts>());
-  const poolBalls = useRef(new Map<number, SVGRectElement>());
+  const poolBalls = useRef(new Map<number, SVGGElement>());
   const cues = useRef(new Map<AvatarId, CueParts>());
   const cueParts = useRef(new Map<AvatarId, Partial<CueParts>>());
 
@@ -433,17 +597,10 @@ const CustomOfficeCrowd = () => {
     let drawnDarts = -1;
     let fight: Fight | undefined;
     let fighterSheet: SpriteSheet | undefined;
-    const sheetImage = new Image();
-    sheetImage.onload = () => {
-      const reader = document.createElement('canvas').getContext('2d');
-      if (!reader) return;
-      reader.canvas.width = sheetImage.width;
-      reader.canvas.height = sheetImage.height;
-      reader.drawImage(sheetImage, 0, 0);
-      const { data, width, height } = reader.getImageData(0, 0, sheetImage.width, sheetImage.height);
-      fighterSheet = { pixels: data, width, height };
-    };
-    sheetImage.src = PS5_FIGHTER_SHEET.src;
+    loadSheet(PS5_FIGHTER_SHEET.src, (sheet) => (fighterSheet = sheet));
+    const arcade = startArcade();
+    const arcadeSheets: ArcadeSheets = {};
+    ARCADE_GAMES.forEach((game) => loadSheet(arcadeSheetSrc(game), (sheet) => (arcadeSheets[game] = sheet)));
 
     const tick = (now: number) => {
       const elapsed = Math.min(now - last, 250);
@@ -460,13 +617,18 @@ const CustomOfficeCrowd = () => {
         const bubble = bubbles.current.get(walker.id);
         if (bubble) drawBubble(bubble, walker, lineOf(chats, walker.id, now) ?? dartsLineOf(darts, walker.id, now), motion.matches);
         const { body, frame, shadow } = sprites.current.get(walker.id) ?? {};
-        if (body && frame && shadow) drawWalker({ body, frame, shadow }, walker, now, motion.matches);
+        if (body && frame && shadow) {
+          drawWalker({ body, frame, shadow }, walker, now, motion.matches);
+          drawAtPoolTable({ body, frame, shadow }, walker, aimedCue?.shooter === walker.id);
+        }
         const parts = smoke.current.get(walker.id);
         if (parts) drawSmoke(parts, walker, now, motion.matches);
+        const cup = cups.current.get(walker.id);
+        if (cup) drawCup(cup, walker, now, motion.matches);
         const paddle = paddles.current.get(walker.id);
         if (paddle) drawPaddle(paddle, isPlaying(walker) ? paddleAt(courts, walker, now, motion.matches) : undefined);
         const cue = cues.current.get(walker.id);
-        if (cue) drawCue(cue, walker, aimedCue);
+        if (cue && body) drawCue(cue, walker, aimedCue, Number(body.style.zIndex));
         const tablePaddle = tablePaddles.current.get(walker.id);
         if (tablePaddle) drawTablePaddle(tablePaddle, isPlayingTableTennis(walker) ? tablePaddleAt(tableTennis, walker, now, motion.matches) : undefined);
       });
@@ -490,6 +652,7 @@ const CustomOfficeCrowd = () => {
         }
       }
       if (tv.current) fight = drawPs5(tv.current, fighterSheet, fight, crowd.some(isGaming), now, motion.matches);
+      drawArcade(arcadeScreens.current, arcade, arcadeSheets, now, motion.matches);
       callsOf(courts, crowd, now).forEach((call, court) => drawCall(calls.current.get(court), call));
       publishCourtScores(COURTS.map((_, court) => scoreOf(courts, court)));
       const flying = ballsOf(courts, crowd, now);
@@ -529,6 +692,13 @@ const CustomOfficeCrowd = () => {
     sprites.current.set(id, sprite);
   };
 
+  const keepCup = (id: AvatarId, where: keyof CupPair) => (part: 'cup' | number) => (element: HTMLSpanElement | null) => {
+    const pair = cups.current.get(id) ?? { hand: { wisps: [] }, table: { wisps: [] } };
+    if (part === 'cup') pair[where].cup = element ?? undefined;
+    else pair[where].wisps[part] = element ?? undefined;
+    cups.current.set(id, pair);
+  };
+
   const keepSmoke = (id: AvatarId, part: 'cigarette' | number) => (element: HTMLSpanElement | null) => {
     const parts = smoke.current.get(id) ?? { puffs: [] };
     if (part === 'cigarette') parts.cigarette = element ?? undefined;
@@ -544,7 +714,7 @@ const CustomOfficeCrowd = () => {
     tablePaddles.current.set(id, { ...tablePaddles.current.get(id), [part]: element ?? undefined });
   };
 
-  const keepPoolBall = (index: number) => (element: SVGRectElement | null) => {
+  const keepPoolBall = (index: number) => (element: SVGGElement | null) => {
     if (element) poolBalls.current.set(index, element);
     else poolBalls.current.delete(index);
   };
@@ -554,8 +724,7 @@ const CustomOfficeCrowd = () => {
     if (element) parts[part] = element;
     else delete parts[part];
     cueParts.current.set(id, parts);
-    const { svg, shaft, butt } = parts;
-    if (svg && shaft && butt) cues.current.set(id, { svg, shaft, butt });
+    if (CUE_PARTS.every((name) => parts[name])) cues.current.set(id, parts as CueParts);
     else cues.current.delete(id);
   };
 
@@ -622,6 +791,27 @@ const CustomOfficeCrowd = () => {
           visibility: 'hidden',
         }}
       />
+      {/* The arcade screens are on the cabinets against the back wall: behind everyone too. */}
+      {ARCADE_GAMES.map((game) => (
+        <canvas
+          key={game}
+          ref={(element) => {
+            if (element) arcadeScreens.current.set(game, element);
+            else arcadeScreens.current.delete(game);
+          }}
+          width={ARCADE_CANVAS.width}
+          height={ARCADE_CANVAS.height}
+          className="absolute [image-rendering:pixelated]"
+          style={{
+            left: share(ARCADE_SCREENS[game].x, FLOOR_IMAGE.width),
+            top: share(ARCADE_SCREENS[game].y, FLOOR_IMAGE.height),
+            width: share(ARCADE_CANVAS.imageWidth, FLOOR_IMAGE.width),
+            height: share(ARCADE_CANVAS.imageHeight, FLOOR_IMAGE.height),
+            zIndex: 0,
+            visibility: 'hidden',
+          }}
+        />
+      ))}
       {WALL_PIECES.map((piece) => (piece.isDrawn ? <DrawnGlass key={piece.id} piece={piece} /> : <ArtGlass key={piece.id} piece={piece} />))}
       {DOORS.map((door) => {
         const shut = doorShape(door, 0);
@@ -659,6 +849,8 @@ const CustomOfficeCrowd = () => {
             className="absolute inset-0 [image-rendering:pixelated]"
             style={{ backgroundImage: `url(${avatarSheet(id).src})`, backgroundSize: `${SHEET_COLUMNS * 100}% ${SHEET_ROWS * 100}%` }}
           />
+          {/* A takeaway coffee, carried from the machine to wherever they drink it. */}
+          <CupSprite keepPart={keepCup(id, 'hand')} style={{ width: framePercent(CUP_SIZE.width), height: framePercent(CUP_SIZE.height) }} />
           {/* A lit cigarette: 3 px of paper and an ember tip. */}
           <span
             ref={keepSmoke(id, 'cigarette')}
@@ -720,6 +912,22 @@ const CustomOfficeCrowd = () => {
         >
           <line ref={keepCue(id, 'shaft')} stroke={POOL_COLOURS.shaft} strokeWidth={1} strokeLinecap="round" />
           <line ref={keepCue(id, 'butt')} stroke={POOL_COLOURS.butt} strokeWidth={1.4} strokeLinecap="round" />
+          <polyline ref={keepCue(id, 'backEdge')} fill="none" stroke={ARM_EDGE} strokeWidth={3} strokeLinecap="round" />
+          <polyline ref={keepCue(id, 'backSleeve')} fill="none" stroke={ARM_COLOURS[id].sleeve} strokeWidth={1.6} strokeLinecap="round" />
+          <rect ref={keepCue(id, 'backHand')} width={HAND_PX} height={HAND_PX} fill={ARM_COLOURS[id].skin} stroke={ARM_EDGE} strokeWidth={0.5} />
+        </svg>
+      ))}
+      {AVATAR_IDS.map((id) => (
+        <svg
+          key={`reach-${id}`}
+          ref={keepCue(id, 'reach')}
+          className="invisible absolute inset-0 size-full"
+          viewBox={`0 0 ${FLOOR_IMAGE.width} ${FLOOR_IMAGE.height}`}
+          preserveAspectRatio="none"
+        >
+          <polyline ref={keepCue(id, 'frontEdge')} fill="none" stroke={ARM_EDGE} strokeWidth={3} strokeLinecap="round" />
+          <polyline ref={keepCue(id, 'frontSleeve')} fill="none" stroke={ARM_COLOURS[id].sleeve} strokeWidth={1.6} strokeLinecap="round" />
+          <rect ref={keepCue(id, 'frontHand')} width={HAND_PX} height={HAND_PX} fill={ARM_COLOURS[id].skin} stroke={ARM_EDGE} strokeWidth={0.5} />
         </svg>
       ))}
       <span
@@ -738,6 +946,14 @@ const CustomOfficeCrowd = () => {
       />
       {CALL_POSTS.map((_, index) => (
         <CallPost key={`call-${index}`} index={index} keepCall={keepCall} />
+      ))}
+      {/* Cups put down on desks and tables. */}
+      {AVATAR_IDS.map((id) => (
+        <CupSprite
+          key={`table-cup-${id}`}
+          keepPart={keepCup(id, 'table')}
+          style={{ width: share(TABLE_CUP_PX.width, FLOOR_IMAGE.width), height: share(TABLE_CUP_PX.height, FLOOR_IMAGE.height) }}
+        />
       ))}
       {/* What people are saying, above everyone on the floor. */}
       {AVATAR_IDS.map((id) => (

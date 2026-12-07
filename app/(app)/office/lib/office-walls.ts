@@ -11,20 +11,22 @@ import type { FloorPoint } from './floor-plan';
 type Wall = { from: FloorPoint; to: FloorPoint; heightM: number; isDrawn?: boolean };
 
 const WALLS: Wall[] = [
-  // Corridor, back side: the cafeteria's tall glass, then the rest area's glass front (new).
+  // Corridor, back side: the cafeteria's tall glass, then the rest area's glass front (new), broken
+  // where the smoking room's own glass front stands on the corridor.
   { from: { x: 0, y: 14.4 }, to: { x: 15.4, y: 14.4 }, heightM: 3.2 },
-  { from: { x: 15.4, y: 14.4 }, to: { x: 32, y: 14.4 }, heightM: 3.2, isDrawn: true },
+  { from: { x: 15.4, y: 14.4 }, to: { x: 19.95, y: 14.4 }, heightM: 3.2, isDrawn: true },
+  { from: { x: 24.45, y: 14.4 }, to: { x: 32, y: 14.4 }, heightM: 3.2, isDrawn: true },
   // Corridor, front side: the SOC office's glass front (new), then the court fence.
   { from: { x: 0, y: 16.2 }, to: { x: 15.4, y: 16.2 }, heightM: 3.2, isDrawn: true },
   { from: { x: 15.4, y: 16.2 }, to: { x: 32, y: 16.2 }, heightM: 2.2 },
   // Glass between cafeteria and rest area, and between the office and the courts.
   { from: { x: 15.4, y: 0 }, to: { x: 15.4, y: 14.4 }, heightM: 3.2 },
   { from: { x: 15.4, y: 16.2 }, to: { x: 15.4, y: 31.3 }, heightM: 3.2 },
-  // The smoking room's glass box.
-  { from: { x: 19.1, y: 9.5 }, to: { x: 24.5, y: 9.5 }, heightM: 2.2 },
-  { from: { x: 19.1, y: 13.4 }, to: { x: 24.5, y: 13.4 }, heightM: 2.2 },
-  { from: { x: 19.1, y: 9.5 }, to: { x: 19.1, y: 13.4 }, heightM: 2.2 },
-  { from: { x: 24.5, y: 9.5 }, to: { x: 24.5, y: 13.4 }, heightM: 2.2 },
+  // The smoking room's glass box, 2.9 m tall. Its front is on the corridor, where its door is.
+  { from: { x: 19.95, y: 10.15 }, to: { x: 24.45, y: 10.15 }, heightM: 2.9 },
+  { from: { x: 19.95, y: 14.4 }, to: { x: 24.45, y: 14.4 }, heightM: 2.9 },
+  { from: { x: 19.95, y: 10.15 }, to: { x: 19.95, y: 14.4 }, heightM: 2.9 },
+  { from: { x: 24.45, y: 10.15 }, to: { x: 24.45, y: 14.4 }, heightM: 2.9 },
 ];
 
 // Short pieces, so each one sorts against the people around it.

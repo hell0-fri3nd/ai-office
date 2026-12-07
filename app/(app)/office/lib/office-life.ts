@@ -5,10 +5,12 @@ import { SEATS } from './office-seats';
 import { DARTS_GROUP, DARTS_SPOTS } from './office-darts';
 import { BILLIARDS_GROUP, BILLIARDS_SPOTS } from './office-billiards';
 import { TABLE_TENNIS_ENDS, TABLE_TENNIS_GROUP } from './office-table-tennis';
+import { walkInRoom } from './office-walk';
 
 import type { AvatarId, Facing } from './avatars';
 import type { FloorPoint } from './floor-plan';
 import type { Seat, SeatKind } from './office-seats';
+import type { RoomId } from './office-walk';
 
 // Everyone on the team wanders the office: each picks a random activity, walks there along the
 // corridor, stays a while, then picks again. Any avatar can do any activity.
@@ -50,16 +52,11 @@ const FRONT_WALL_Y = 16.2;
 const FRONT_ZONES: readonly ZoneId[] = ['soc', 'courts'];
 
 // Where each room's lane meets the corridor wall: everyone going in or out passes this point.
-// The smoking room is a glass box inside the rest area: its lane also passes the box's front wall.
-const SMOKING_ROOM_FRONT_Y = 13.4;
-
-export const DOOR_POINTS = [
-  ...(Object.keys(ZONE_LANES) as ZoneId[]).map((zone) => ({
-    id: zone,
-    at: { x: ZONE_LANES[zone].doorX, y: FRONT_ZONES.includes(zone) ? FRONT_WALL_Y : BACK_WALL_Y },
-  })),
-  { id: 'smoking-room', at: { x: ZONE_LANES.smoking.doorX, y: SMOKING_ROOM_FRONT_Y } },
-];
+// The smoking room's glass front stands on the corridor wall, so its door is the corridor door.
+export const DOOR_POINTS = (Object.keys(ZONE_LANES) as ZoneId[]).map((zone) => ({
+  id: zone,
+  at: { x: ZONE_LANES[zone].doorX, y: FRONT_ZONES.includes(zone) ? FRONT_WALL_Y : BACK_WALL_Y },
+}));
 
 export type Spot = {
   id: string;
@@ -67,14 +64,17 @@ export type Spot = {
   zone: ZoneId;
   at: FloorPoint;
   facing: Facing;
-  // Where to step to before reaching the lane, so nobody walks through their own desk.
-  approach?: FloorPoint;
+  // Steps out to open floor before the walk on, so nobody walks through their own desk.
+  approach?: readonly FloorPoint[];
   // Side-to-side steps while playing, in metres along y.
   shuffle?: number;
   // Places that share a game, like the four on one pickleball court. A newcomer joins the busiest one.
   group?: string;
   // Set on seats: how far up to draw a seated person, in metres, so the hips land on the seat.
   lift?: number;
+  // Set on seats with a desk or table in front: where a cup stands when put down, in floor-image
+  // pixels (its bottom middle), and the floor point under it for the depth order.
+  tableTop?: { px: { x: number; y: number }; under: FloorPoint };
 };
 
 export const ACTIVITY_LABEL = {
@@ -134,11 +134,81 @@ const HIP_TO_ANCHOR_PX = { down: 7.5, up: 4, left: 5, right: 5 } as const satisf
 // Steps out of a desk chair, away from the desk.
 const AISLE_STEP_M = 0.8;
 
-const approachFor = (seat: Seat, at: FloorPoint): FloorPoint | undefined => {
-  if (seat.kind === 'cubicle') return { x: 2.9, y: at.y };
-  if (seat.kind === 'bar') return { x: at.x + 0.9, y: at.y };
-  if (seat.aisle) return { x: at.x, y: at.y + seat.aisle * AISLE_STEP_M };
+const SOFA_STEP_M = 0.6;
+const SEATS_FACING_OPEN_FLOOR: readonly SeatKind[] = ['rest-sofa', 'cafeteria-sofa', 'lounge-sofa', 'pouf', 'cafeteria-pouf'];
+const FACING_STEP = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+} as const satisfies Record<Facing, FloorPoint>;
+
+// The cubicles open towards the desks: out through the opening, then onto the aisle between the first desk rows.
+const CUBICLE_OPENING_M = 0.8;
+const CUBICLE_AISLE = { x: 3.3, y: 23.3 };
+
+const approachFor = (seat: Seat, at: FloorPoint): FloorPoint[] | undefined => {
+  if (seat.kind === 'cubicle') return [{ x: at.x + CUBICLE_OPENING_M, y: at.y + CUBICLE_OPENING_M }, CUBICLE_AISLE];
+  if (seat.aisle) return [{ x: at.x, y: at.y + seat.aisle * AISLE_STEP_M }];
+  // Sofas and poufs face open floor: people step forward, not out over the back. The grey rest sofa's
+  // sitters are drawn turned to the side, so it opens the other way.
+  if (SEATS_FACING_OPEN_FLOOR.includes(seat.kind)) {
+    const { x, y } = FACING_STEP[seat.kind === 'rest-sofa' ? 'right' : seat.facing];
+    return [{ x: at.x + x * SOFA_STEP_M, y: at.y + y * SOFA_STEP_M }];
+  }
   return undefined;
+};
+
+// Where someone puts their cup down, read off the floor art: the cup's bottom middle in floor-image pixels
+// from the seat's hip. By seat kind and facing, with a few seats of their own.
+type Px = { x: number; y: number };
+const CUP_BY_KIND: Partial<Record<`${SeatKind}:${Facing}`, Px>> = {
+  'desk:left': { x: -14, y: 8 },
+  'desk:right': { x: 15, y: 10 },
+  'cubicle:left': { x: -15, y: -3 },
+  'bar:up': { x: 5, y: -23 },
+  'counter-stool:right': { x: 9, y: 6 },
+  'table:left': { x: -15, y: 1 },
+  'table:right': { x: 15, y: 1 },
+};
+const CUP_BY_SEAT: Record<string, Px> = {
+  'booth-1': { x: -2, y: 13 },
+  'booth-2': { x: -20, y: 0 },
+  'high-stool-1': { x: 18, y: -14 },
+  'high-stool-2': { x: 18, y: 3 },
+  'high-stool-3': { x: 16, y: -8 },
+  'high-stool-4': { x: -18, y: -8 },
+};
+// The round cafeteria tabletops, measured from the floor art: the middle of each white top and its half
+// size. A cup goes on the nearest one, partway from the middle towards the chair, and stays on the top.
+const CAFETERIA_TOPS_PX = [
+  { x: 1037, y: 224 },
+  { x: 906, y: 248 },
+  { x: 1132, y: 272 },
+  { x: 1001, y: 290 },
+  { x: 1114, y: 335 },
+  { x: 1007, y: 403 },
+];
+const TOP_HALF_PX = { x: 13, y: 4 };
+const TOWARDS_CHAIR = 0.45;
+
+const onCafeteriaTop = (seat: Seat): Px | undefined => {
+  const [top] = [...CAFETERIA_TOPS_PX].sort((a, b) => Math.hypot(a.x - seat.hip.x, a.y - seat.hip.y) - Math.hypot(b.x - seat.hip.x, b.y - seat.hip.y));
+  if (!top || Math.hypot(top.x - seat.hip.x, top.y - seat.hip.y) > 60) return undefined;
+  const clamp = (value: number, half: number) => Math.max(-half, Math.min(half, value));
+  return {
+    x: top.x + clamp((seat.hip.x - top.x) * TOWARDS_CHAIR, TOP_HALF_PX.x) - seat.hip.x,
+    y: top.y + clamp((seat.hip.y - top.y) * TOWARDS_CHAIR, TOP_HALF_PX.y) - seat.hip.y,
+  };
+};
+
+const tableTopFor = (seat: Seat): Spot['tableTop'] => {
+  const offset =
+    CUP_BY_SEAT[seat.id] ?? (seat.kind === 'table' ? onCafeteriaTop(seat) : undefined) ?? CUP_BY_KIND[`${seat.kind}:${seat.facing}`];
+  if (!offset) return undefined;
+  const px = { x: Math.round(seat.hip.x + offset.x), y: Math.round(seat.hip.y + offset.y) };
+  // The floor under the cup, about as far down as the seat is high: it sets which way round it draws.
+  return { px, under: imagePxToFloor({ x: px.x, y: px.y + seat.seatPx }) };
 };
 
 const seatSpots: Spot[] = SEATS.map((seat) => {
@@ -153,6 +223,7 @@ const seatSpots: Spot[] = SEATS.map((seat) => {
     facing: seat.facing,
     approach: approachFor(seat, at),
     lift: imagePxToMeters(seat.seatPx - anchorPx),
+    tableTop: tableTopFor(seat),
   };
 });
 
@@ -242,6 +313,25 @@ export const pickSpot = (taken: ReadonlySet<string>, current?: Spot) => {
   return pickOne(choices.filter((place) => busy(place) === most));
 };
 
+// After the coffee machine, people take their cup somewhere to sit and drink it: their desk, the rest area
+// or a cafeteria seat. About half the time they sit near someone already there, otherwise on their own.
+const DRINK_ACTIVITIES: readonly ActivityId[] = ['working', 'lounge', 'arcade', 'eating'];
+const COMPANION_M = 2.5;
+const COMPANY_CHANCE = 0.5;
+
+const pickDrinkSpot = (taken: ReadonlySet<string>, current: Spot) => {
+  const seats = SPOTS.filter((place) => !taken.has(place.id) && place.lift !== undefined && DRINK_ACTIVITIES.includes(place.activity));
+  if (seats.length === 0) return pickSpot(taken, current);
+  const occupied = SPOTS.filter((place) => taken.has(place.id) && place.id !== current.id);
+  const nearSomeone = seats.filter((seat) =>
+    occupied.some((other) => Math.hypot(other.at.x - seat.at.x, other.at.y - seat.at.y) <= COMPANION_M),
+  );
+  const alone = seats.filter((seat) => !nearSomeone.includes(seat));
+  const wantsCompany = Math.random() < COMPANY_CHANCE;
+  const pool = wantsCompany ? nearSomeone : alone;
+  return pickOne(pool.length > 0 ? pool : seats);
+};
+
 export const stayMs = (activity: ActivityId) => {
   const [min, max] = ACTIVITY_SECONDS[activity];
   return between(min, max) * 1000;
@@ -250,29 +340,53 @@ export const stayMs = (activity: ActivityId) => {
 const laneEntry = (lane: Lane, point: FloorPoint): FloorPoint =>
   lane.axis === 'x' ? { x: lane.at, y: point.y } : { x: point.x, y: lane.at };
 
-// From a spot out to its lane, along the lane to the door, and out to the corridor.
+// Rooms with furniture to walk round. The courts are open floor and the smoking room is one small box:
+// both keep their straight lanes.
+// The office keeps its aisle lanes too: its desks are drawn raised, so the grid can't see where they stand.
+const ROOM_OF: Partial<Record<ZoneId, RoomId>> = {
+  cafeteria: 'cafeteria',
+  'rest-west': 'rest',
+  'rest-east': 'rest',
+};
+// How far inside a room someone stands just before stepping through its door.
+const DOOR_STEP_M = 0.2;
+
+// From a spot to its room's door, round the furniture, and out to the corridor.
+const stepsOut = (place: Spot) => [place.at, ...(place.approach ?? [])];
+
 const wayOut = (place: Spot, corridorY: number): FloorPoint[] => {
   const lane = ZONE_LANES[place.zone];
-  const start = place.approach ?? place.at;
+  const steps = stepsOut(place);
+  const start = steps[steps.length - 1];
+  const room = ROOM_OF[place.zone];
+  if (room) {
+    const wallY = FRONT_ZONES.includes(place.zone) ? FRONT_WALL_Y : BACK_WALL_Y;
+    const inside = { x: lane.doorX, y: wallY + (wallY === FRONT_WALL_Y ? DOOR_STEP_M : -DOOR_STEP_M) };
+    return [...steps.slice(0, -1), ...walkInRoom(room, start, inside), { x: lane.doorX, y: wallY }, { x: lane.doorX, y: corridorY }];
+  }
   const door = { x: lane.doorX, y: lane.at };
   const lanePath = lane.axis === 'x' ? [laneEntry(lane, start)] : [laneEntry(lane, start), door];
-  return [place.at, start, ...lanePath, { x: lane.doorX, y: corridorY }];
+  return [...steps, ...lanePath, { x: lane.doorX, y: corridorY }];
 };
 
 const isSamePoint = (a: FloorPoint, b: FloorPoint) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
 
-// The walk from one spot to another. Within one zone it stays on the lane; otherwise it uses the corridor.
+const walkWithin = (from: Spot, to: Spot): FloorPoint[] => {
+  const fromSteps = stepsOut(from);
+  const toSteps = stepsOut(to).reverse();
+  const fromStart = fromSteps[fromSteps.length - 1];
+  const toStart = toSteps[0];
+  const room = ROOM_OF[from.zone];
+  if (room) return [...fromSteps.slice(0, -1), ...walkInRoom(room, fromStart, toStart), ...toSteps.slice(1)];
+  const lane = ZONE_LANES[from.zone];
+  return [...fromSteps, laneEntry(lane, fromStart), laneEntry(lane, toStart), ...toSteps];
+};
+
+// The walk from one spot to another. Within one room it goes round the furniture; otherwise it uses the corridor.
 export const planRoute = (from: Spot, to: Spot, corridorOffset: number): FloorPoint[] => {
   const corridorY = CORRIDOR_Y + corridorOffset * CORRIDOR_SPREAD_M;
-  const route =
-    from.zone === to.zone
-      ? (() => {
-          const lane = ZONE_LANES[from.zone];
-          const fromStart = from.approach ?? from.at;
-          const toStart = to.approach ?? to.at;
-          return [from.at, fromStart, laneEntry(lane, fromStart), laneEntry(lane, toStart), toStart, to.at];
-        })()
-      : [...wayOut(from, corridorY), ...wayOut(to, corridorY).reverse()];
+  const isSameRoom = from.zone === to.zone || (ROOM_OF[from.zone] !== undefined && ROOM_OF[from.zone] === ROOM_OF[to.zone]);
+  const route = isSameRoom ? walkWithin(from, to) : [...wayOut(from, corridorY), ...wayOut(to, corridorY).reverse()];
   return route.filter((point, index) => index === 0 || !isSamePoint(point, route[index - 1]));
 };
 
@@ -297,6 +411,8 @@ export type Walker = {
   stride: number;
   // Set while something other than a walk moves them, like chasing the ball on a court.
   isStepping?: boolean;
+  // Carrying a takeaway coffee from the machine to wherever they drink it. Gone when they leave there.
+  hasCoffee?: boolean;
 };
 
 const WALK_SPEED_M_PER_S = 1.3;
@@ -370,7 +486,9 @@ export const stepCrowd = (crowd: Walker[], now: number, elapsedMs: number, isRed
       return;
     }
 
-    const next = pickSpot(taken, walker.spot);
+    const isFromCoffee = walker.spot.activity === 'coffee';
+    const next = isFromCoffee ? pickDrinkSpot(taken, walker.spot) : pickSpot(taken, walker.spot);
+    walker.hasCoffee = isFromCoffee;
     taken.delete(walker.spot.id);
     taken.add(next.id);
     if (isReducedMotion) {

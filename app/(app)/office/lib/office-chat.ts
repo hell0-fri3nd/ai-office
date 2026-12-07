@@ -86,8 +86,11 @@ const canTalk = (walker: Walker) => !walker.isWalking && walker.spot.activity !=
 const isStanding = (walker: Walker) => walker.spot.lift === undefined;
 const endsAt = (chat: Chat) => chat.startedAt + chat.lines.length * (LINE_MS + PAUSE_MS);
 
-const topicFor = (a: Walker, b: Walker): Topic =>
-  a.spot.activity === b.spot.activity ? (TOPIC_OF[a.spot.activity] ?? 'chat') : 'chat';
+// Two people with a cup in hand talk about the coffee, wherever they sit.
+const topicFor = (a: Walker, b: Walker): Topic => {
+  if (a.hasCoffee && b.hasCoffee) return 'coffee';
+  return a.spot.activity === b.spot.activity ? (TOPIC_OF[a.spot.activity] ?? 'chat') : 'chat';
+};
 
 export const stepChats = (chats: Chats, crowd: readonly Walker[], now: number) => {
   const byId = new Map(crowd.map((walker) => [walker.id, walker]));

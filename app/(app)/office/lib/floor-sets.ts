@@ -33,7 +33,7 @@ export const FLOOR_SETS: FloorSet[] = [
   { id: 'rest-lounge', name: 'Lounge', area: { x0: 16.4, y0: 3.8, x1: 23.2, y1: 9.4 }, height: 0.8 },
   { id: 'rest-bar', name: 'Bar counter', area: { x0: 29.2, y0: 2.6, x1: 31.0, y1: 12.6 }, height: 1.1 },
   { id: 'rest-darts', name: 'Dart board', area: { x0: 22.6, y0: 0, x1: 24.2, y1: 2.9 }, height: 2.2 },
-  { id: 'rest-smoking', name: 'Smoking room', area: { x0: 19.1, y0: 9.5, x1: 24.5, y1: 13.4 }, height: 2.2 },
+  { id: 'rest-smoking', name: 'Smoking room', area: { x0: 19.95, y0: 10.15, x1: 24.45, y1: 14.4 }, height: 2.9 },
   // Pickleball courts
   { id: 'court-a', name: 'Court 2', area: { x0: 17.07, y0: 17.25, x1: 30.4, y1: 23.2 }, height: 1.7 },
   { id: 'court-b', name: 'Court 1', area: { x0: 17.07, y0: 24.35, x1: 30.4, y1: 30.3 }, height: 1.7 },
