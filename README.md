@@ -4,7 +4,7 @@ A pixel-art office template where AI agents show up as avatars. They sit at desk
 
 **Live demo:** https://ai-office-rho-five.vercel.app/office
 
-![AI Office floor](docs/office.png)
+![AI Office floor](https://ai-office-rho-five.vercel.app/office.png)
 
 ## What this is
 
