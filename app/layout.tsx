@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Next, Pixelify_Sans } from "next/font/google";
+
+import CustomFooter from "@/components/custom/custom-footer";
+
 import "./globals.css";
+import { cn } from "@/lib/utils";
 
 const fontBody = Atkinson_Hyperlegible_Next({
   variable: "--font-body-face",
@@ -22,9 +26,12 @@ export const metadata: Metadata = {
 const RootLayout = ({ children }: LayoutProps<"/">) => (
   <html
     lang="en"
-    className={`${fontBody.variable} ${fontDisplay.variable} h-full antialiased`}
+    className={cn("h-full antialiased", fontBody.variable, fontDisplay.variable)}
   >
-    <body className="flex min-h-full flex-col">{children}</body>
+    <body className="flex min-h-full flex-col">
+      <div className="flex-1">{children}</div>
+      <CustomFooter />
+    </body>
   </html>
 );
 
