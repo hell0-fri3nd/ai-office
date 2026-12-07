@@ -1,6 +1,6 @@
 import type { SpriteSheet } from './office-objects';
 
-// The team avatars in public/assets/avatars/team/, in the art's own pixels.
+// The team avatars in public/assets/avatars/, in the art's own pixels.
 // Each member has a sheet: rows 0–3 walk (4 frames, one row per direction); rows 4–5 sit (one column per
 // direction, row 5 is the upper body 1 px lower for a seated bob). And a portrait of the face.
 
@@ -26,7 +26,7 @@ export const SPRITE_SCALE = 1.5;
 const SHEET_VERSION = 3;
 
 export const avatarSheet = (id: AvatarId): SpriteSheet => ({
-  src: `/assets/avatars/team/sheets/${id}.png?v=${SHEET_VERSION}`,
+  src: `/assets/avatars/sheets/${id}.png?v=${SHEET_VERSION}`,
   frameWidth: 32,
   frameHeight: 32,
   frames: 4,
@@ -35,4 +35,4 @@ export const avatarSheet = (id: AvatarId): SpriteSheet => ({
 
 export const AVATAR_PORTRAIT_SIZE_PX = 32;
 
-export const avatarPortrait = (id: AvatarId) => `/assets/avatars/team/portraits/${id}.png`;
+export const avatarPortrait = (id: AvatarId) => `/assets/avatars/portraits/${id}.png`;

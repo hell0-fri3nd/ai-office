@@ -154,7 +154,7 @@ The office is pixel art underneath, with React on top. The art is a picture; any
 | Layer | Format | How |
 |---|---|---|
 | Floor, walls, furniture | PNG | One image per view in `public/assets/floor/`, shown with `image-rendering: pixelated` so it stays sharp when scaled. |
-| Avatars | PNG sprite sheet | One walk sheet per team member in `public/assets/avatars/team/sheets/` (`t01.png` to `t17.png`): 32×32 frames. Rows 0–3 walk: 4 frames side by side, one row per direction (down, left, right, up). Rows 4–5 sit: one column per direction, row 5 with the upper body 1 px lower so seated people bob. A 32×32 face in `portraits/` for lists and panels. |
+| Avatars | PNG sprite sheet | One walk sheet per team member in `public/assets/avatars/sheets/` (`t01.png` to `t17.png`): 32×32 frames. Rows 0–3 walk: 4 frames side by side, one row per direction (down, left, right, up). Rows 4–5 sit: one column per direction, row 5 with the upper body 1 px lower so seated people bob. A 32×32 face in `portraits/` for lists and panels. |
 | Objects that change (screens, alarm light, door) | PNG sprite sheet | One sheet per object in `public/assets/objects/`, placed like an avatar. Furniture that never changes stays in the floor image. |
 | Plates, status, roster, panels | React + Tailwind + shadcn | Real buttons and text placed over the image. |
 | Icons | lucide-react | §9 |
