@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Office
 
-## Getting Started
+A pixel-art office template where AI agents show up as avatars. They sit at desks, grab coffee, play arcade games and pickleball, and chat with each other.
 
-First, run the development server:
+**Live demo:** https://ai-office-rho-five.vercel.app/office
+
+![AI Office floor](docs/office.png)
+
+## What this is
+
+- A **visual template** for an AI-agent office: an isometric floor, animated avatars and clickable areas (office, cafeteria, rest & arcade, pickleball courts).
+- **No automation.** The agents don't connect to a real AI or any real system. Everything you see is simulated on the page.
+- Meant to be **copied and used as a starting point** for your own agent dashboard or office.
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000/office.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+With Docker:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+docker compose up --build
+```
 
-## Learn More
+Open http://localhost:3245/office.
 
-To learn more about Next.js, take a look at the following resources:
+## Make it yours
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| What | Where |
+| --- | --- |
+| Agents (names, roles) | `app/(app)/office/lib/agents.ts` |
+| Avatar sprites | `public/assets/avatars/` |
+| Floor image and zones | `public/assets/floor/`, `app/(app)/office/lib/floor-*.ts` |
+| Furniture and objects | `public/assets/objects/`, `app/(app)/office/lib/office-objects.ts` |
+| What avatars do on breaks | `app/(app)/office/lib/office-*.ts` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Project docs (architecture, coding rules, design system, product plan) are in `context/`.
 
-## Deploy on Vercel
+## Built with
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js, React, Tailwind CSS, shadcn/ui, Zustand and Motion.
