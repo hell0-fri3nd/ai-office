@@ -1,8 +1,8 @@
-﻿import { AGENT_GROUPS, STATUS_LABEL } from '../_lib/agents';
+﻿import { AGENT_GROUPS, STATUS_LABEL } from '../lib/agents';
 
 import CustomStatusGlyph from './custom-status-glyph';
 
-import type { Agent } from '../_lib/agents';
+import type { Agent } from '../lib/agents';
 
 type CustomAgentRosterProps = {
   agents: Agent[];

@@ -1,5 +1,5 @@
-import { FLOOR_SETS, quadrantOf, setsIn } from '../_lib/floor-sets';
-import { FLOOR_QUADRANTS } from '../_lib/floor-zones';
+import { FLOOR_SETS, quadrantOf, setsIn } from '../lib/floor-sets';
+import { FLOOR_QUADRANTS } from '../lib/floor-zones';
 
 export const WHOLE_FLOOR_VIEW_ID = 'whole-floor';
 

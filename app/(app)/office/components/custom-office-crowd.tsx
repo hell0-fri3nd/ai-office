@@ -2,15 +2,15 @@
 
 import { useEffect, useRef } from 'react';
 
-import { AVATAR_IDS, SPRITE_SCALE, avatarSheet } from '../_lib/avatars';
-import { FLOOR_IMAGE, imagePxToFloor, projectRaisedToImagePx } from '../_lib/floor-plan';
-import { DOORS, DOOR_TRAVEL_MS, doorShape, isSomeoneAt } from '../_lib/office-doors';
-import { isSeated, liftOf, spriteCell, startCrowd, stepCrowd } from '../_lib/office-life';
-import { publishCourtScores } from '../_lib/court-score-store';
-import { lineOf, startChats, stepChats } from '../_lib/office-chat';
-import { DART_COLOURS, DART_CORNER_BOX, cornerOf, dartInFlight, dartsLineOf, drawDartCorner, startDarts, stepDarts } from '../_lib/office-darts';
-import { BALL_COLOUR, CALL_POSTS, COURTS, PADDLE_FACES, PADDLE_GRIP, PADDLE_SIZE, ballsOf, callsOf, isPlaying, paddleAt, scoreOf, startCourts, stepCourts } from '../_lib/office-pickleball';
-import { PS5_CANVAS, PS5_FIGHTER_SHEET, PS5_SCREEN, drawFight, isGaming, startFight, stepFight, stillFight } from '../_lib/office-ps5';
+import { AVATAR_IDS, SPRITE_SCALE, avatarSheet } from '../lib/avatars';
+import { FLOOR_IMAGE, imagePxToFloor, projectRaisedToImagePx } from '../lib/floor-plan';
+import { DOORS, DOOR_TRAVEL_MS, doorShape, isSomeoneAt } from '../lib/office-doors';
+import { isSeated, liftOf, spriteCell, startCrowd, stepCrowd } from '../lib/office-life';
+import { publishCourtScores } from '../lib/court-score-store';
+import { lineOf, startChats, stepChats } from '../lib/office-chat';
+import { DART_COLOURS, DART_CORNER_BOX, cornerOf, dartInFlight, dartsLineOf, drawDartCorner, startDarts, stepDarts } from '../lib/office-darts';
+import { BALL_COLOUR, CALL_POSTS, COURTS, PADDLE_FACES, PADDLE_GRIP, PADDLE_SIZE, ballsOf, callsOf, isPlaying, paddleAt, scoreOf, startCourts, stepCourts } from '../lib/office-pickleball';
+import { PS5_CANVAS, PS5_FIGHTER_SHEET, PS5_SCREEN, drawFight, isGaming, startFight, stepFight, stillFight } from '../lib/office-ps5';
 import {
   POOL_ART,
   POOL_BALL_COUNT,
@@ -22,8 +22,8 @@ import {
   restingCueOf,
   startBilliards,
   stepBilliards,
-} from '../_lib/office-billiards';
-import { SEAT_OCCLUDERS } from '../_lib/office-seats';
+} from '../lib/office-billiards';
+import { SEAT_OCCLUDERS } from '../lib/office-seats';
 import {
   PADDLE_SIZE_PX as TABLE_PADDLE_SIZE,
   TABLE_ART,
@@ -38,17 +38,17 @@ import {
   stepTableTennis,
   tableTennisBall,
   tablePaddleAt,
-} from '../_lib/office-table-tennis';
-import { PUFF_COUNT, smokingPose } from '../_lib/office-smoking';
-import { WALL_PIECES, wallOutline } from '../_lib/office-walls';
+} from '../lib/office-table-tennis';
+import { PUFF_COUNT, smokingPose } from '../lib/office-smoking';
+import { WALL_PIECES, wallOutline } from '../lib/office-walls';
 
-import type { AvatarId } from '../_lib/avatars';
-import type { Billiards } from '../_lib/office-billiards';
-import type { Door } from '../_lib/office-doors';
-import type { Fight, SpriteSheet } from '../_lib/office-ps5';
-import type { WallPiece } from '../_lib/office-walls';
-import type { FloorPoint } from '../_lib/floor-plan';
-import type { Walker } from '../_lib/office-life';
+import type { AvatarId } from '../lib/avatars';
+import type { Billiards } from '../lib/office-billiards';
+import type { Door } from '../lib/office-doors';
+import type { Fight, SpriteSheet } from '../lib/office-ps5';
+import type { WallPiece } from '../lib/office-walls';
+import type { FloorPoint } from '../lib/floor-plan';
+import type { Walker } from '../lib/office-life';
 
 const FRAME_PX = 32;
 const SHEET_COLUMNS = 4;

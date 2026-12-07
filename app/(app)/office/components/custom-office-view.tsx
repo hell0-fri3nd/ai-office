@@ -9,14 +9,14 @@ import {
   cropForArea,
   isWholeFloor,
   zoomCrop,
-} from '../_lib/floor-plan';
-import { FLOOR_SETS, quadrantOf } from '../_lib/floor-sets';
-import { FLOOR_QUADRANTS } from '../_lib/floor-zones';
+} from '../lib/floor-plan';
+import { FLOOR_SETS, quadrantOf } from '../lib/floor-sets';
+import { FLOOR_QUADRANTS } from '../lib/floor-zones';
 
 import CustomAreaPicker, { WHOLE_FLOOR_VIEW_ID } from './custom-area-picker';
 import CustomOfficeFloor from './custom-office-floor';
 
-import type { ImageRect } from '../_lib/floor-plan';
+import type { ImageRect } from '../lib/floor-plan';
 import type { ReactNode } from 'react';
 
 // Areas and furniture sets share one id space. A set is small, so its frame is held to the closest zoom.

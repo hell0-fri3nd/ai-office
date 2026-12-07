@@ -3,15 +3,15 @@
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 
-import { FLOOR_IMAGE, cropLayout, isWholeFloor, panCrop, zoomCrop } from '../_lib/floor-plan';
-import { COURT_SCOREBOARDS } from '../_lib/scoreboards';
+import { FLOOR_IMAGE, cropLayout, isWholeFloor, panCrop, zoomCrop } from '../lib/floor-plan';
+import { COURT_SCOREBOARDS } from '../lib/scoreboards';
 
 import CustomAreaHotspots from './custom-area-hotspots';
 import CustomCourtScoreboard from './custom-court-scoreboard';
 import CustomOfficeCrowd from './custom-office-crowd';
 import CustomWallTime from './custom-wall-time';
 
-import type { ImageRect } from '../_lib/floor-plan';
+import type { ImageRect } from '../lib/floor-plan';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 type CustomOfficeFloorProps = {

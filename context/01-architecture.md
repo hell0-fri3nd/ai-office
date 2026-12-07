@@ -88,11 +88,11 @@ ai-office/
 │   │       ├── loading.tsx?           # skeleton for the whole segment
 │   │       ├── error.tsx?             # domain error boundary
 │   │       ├── [id]/page.tsx?         # detail route
-│   │       ├── _components/           # domain UI
-│   │       ├── _actions/              # Server Actions for this domain's writes
-│   │       ├── _data/                 # DAL for this domain (server-only)
-│   │       ├── _lib/                  # pure helpers: formatters, mappers, constants
-│   │       └── _types/                # zod schemas + inferred types
+│   │       ├── components/            # domain UI
+│   │       ├── actions/               # Server Actions for this domain's writes
+│   │       ├── data/                  # DAL for this domain (server-only)
+│   │       ├── lib/                   # pure helpers: formatters, mappers, constants
+│   │       └── types/                 # zod schemas + inferred types
 │   │
 │   └── api/                           # Route Handlers: non-React callers only (§5.4)
 │       └── <name>/route.ts
@@ -114,25 +114,25 @@ ai-office/
 └── proxy.ts                           # optional (Next 16 name for middleware); add only when needed
 ```
 
-Domain folders use the **`_` private-folder prefix**. That keeps them out of routing for certain, and it marks them apart from route segments at a glance.
+Domain folders have no `_` prefix (`components/`, `lib/`, not `_components/`, `_lib/`). A folder only becomes a route when it holds a `page.tsx` or `route.ts`, so never put either in these folders.
 
 ### Domain layers
 
 | Folder / file | Holds | Rules |
 |---|---|---|
-| `page.tsx` | Route entry, a **Server Component**. Parses `params` / `searchParams` with zod, reads through `_data/`, and composes `_components/`. | Thin. No business logic. Uncached reads sit inside `<Suspense>`. |
+| `page.tsx` | Route entry, a **Server Component**. Parses `params` / `searchParams` with zod, reads through `data/`, and composes `components/`. | Thin. No business logic. Uncached reads sit inside `<Suspense>`. |
 | `layout.tsx` | Domain shell | Keep it static (no runtime data) so the App Shell prerenders. |
-| `_components/` | Domain UI | Server Components by default. `"use client"` only on interactive leaves. Uses `@/components/ui`. |
-| `_data/` | **Data Access Layer**: one `<resource>.ts` per resource, exporting a `<resource>Data` object of functions (`noteData.list(filters)`, `noteData.create(input)`). | `import "server-only"`. The **only** code that touches a source, `fetch`es an outside service or reads secrets from `env`. Parses what it reads with zod and returns **DTOs** (only the fields the UI needs). Owns the cache: `"use cache"`, `cacheLife`, `cacheTag`. |
-| `_actions/` | **Server Actions** (`"use server"`), one write per export | Validate with zod → call `_data/` → `updateTag(...)` / `revalidateTag(...)` → return `ActionResult` (or `redirect`). Never touch a source directly. |
-| `_lib/` | Pure TS helpers | No I/O, no JSX (except table column defs). Safe on both server and client. |
-| `_types/` | zod schemas + `z.infer` types | The single source for form validation, action input and DTO shapes. |
+| `components/` | Domain UI | Server Components by default. `"use client"` only on interactive leaves. Uses `@/components/ui`. |
+| `data/` | **Data Access Layer**: one `<resource>.ts` per resource, exporting a `<resource>Data` object of functions (`noteData.list(filters)`, `noteData.create(input)`). | `import "server-only"`. The **only** code that touches a source, `fetch`es an outside service or reads secrets from `env`. Parses what it reads with zod and returns **DTOs** (only the fields the UI needs). Owns the cache: `"use cache"`, `cacheLife`, `cacheTag`. |
+| `actions/` | **Server Actions** (`"use server"`), one write per export | Validate with zod → call `data/` → `updateTag(...)` / `revalidateTag(...)` → return `ActionResult` (or `redirect`). Never touch a source directly. |
+| `lib/` | Pure TS helpers | No I/O, no JSX (except table column defs). Safe on both server and client. |
+| `types/` | zod schemas + `z.infer` types | The single source for form validation, action input and DTO shapes. |
 
 ### Dependency rules
 
-- **Import direction:** `page/layout → _components → (_actions, _lib) → _data → _types`.
-- **Only server code imports `_data/`:** `page.tsx`, `layout.tsx`, Server Components, `_actions/` and `route.ts`. Client components never do. `server-only` turns a mistake into a build error.
-- Client components may import **Server Actions** (that's how they call the server) and `_lib/` / `_types/`.
+- **Import direction:** `page/layout → components → (actions, lib) → data → types`.
+- **Only server code imports `data/`:** `page.tsx`, `layout.tsx`, Server Components, `actions/` and `route.ts`. Client components never do. `server-only` turns a mistake into a build error.
+- Client components may import **Server Actions** (that's how they call the server) and `lib/` / `types/`.
 - **The "2 or more" rule:** code starts **inside its domain**. When a second domain needs it, move it to the global folder of the same layer (`data/`, `actions/`, `components/`, `lib/`, `types/`).
 - A domain **never imports from another domain's folders**. Promote the shared thing first.
 - Global folders never import from `app/`.
@@ -161,7 +161,7 @@ const NotesPage = async ({ searchParams }: PageProps<"/notes">) => (
 ### 5.2 Writes: Server Action → DAL → invalidate
 
 ```ts
-// app/(app)/notes/_actions/create-note.ts
+// app/(app)/notes/actions/create-note.ts
 "use server";
 
 export const createNote = async (_prev: ActionResult, formData: FormData): Promise<ActionResult> => {
@@ -198,7 +198,7 @@ Actions **don't throw for expected failures** (validation, not found, conflict, 
 | Non-blocking server work started by a click | Call the action inside `startTransition` |
 | Streamed text (e.g. an AI response) | A Route Handler that returns a `ReadableStream`, consumed by a client hook. Or the AI SDK's own transport once one is chosen. |
 
-Reach for TanStack Query only when one of these truly fails (e.g. polling every few seconds). Write the reason in the domain's `_lib/` README comment.
+Reach for TanStack Query only when one of these truly fails (e.g. polling every few seconds). Write the reason in the domain's `lib/` README comment.
 
 ### 5.4 Route Handlers (`app/api/**/route.ts`)
 
@@ -239,13 +239,13 @@ Rules: validate the body, query and params with zod. Call the DAL, never the sou
 | Server Action input | the **same** schema, `schema.safeParse(...)` on the server (never trust the client) |
 | `params` / `searchParams` | `schema.parse(await searchParams)` in `page.tsx` (with `.catch()` defaults for bad URLs) |
 | Route Handler body / query | `schema.safeParse(...)` → `400` with field errors |
-| Data from any source (3rd-party API, AI output, file, mock) | `schema.parse(...)` inside `_data/` before it leaves the DAL |
+| Data from any source (3rd-party API, AI output, file, mock) | `schema.parse(...)` inside `data/` before it leaves the DAL |
 | Env vars | `lib/env.ts` (below) |
 
-Schemas live in the domain's `_types/` (global `types/` once shared). Types come from them: `type Note = z.infer<typeof noteSchema>`. Don't write a duplicate interface by hand.
+Schemas live in the domain's `types/` (global `types/` once shared). Types come from them: `type Note = z.infer<typeof noteSchema>`. Don't write a duplicate interface by hand.
 
 **Environment variables.** Next loads `.env`, `.env.local` and `.env.<mode>[.local]` from the repo root. `lib/env.ts` (`import "server-only"`) parses `process.env` with zod once and exports `env`.
-- Code reads `env.X`, never `process.env.X`. Only `data/` / `_data/` and `lib/` read secrets.
+- Code reads `env.X`, never `process.env.X`. Only `data/` / `data/` and `lib/` read secrets.
 - `NEXT_PUBLIC_*` is **inlined into the browser bundle at build time**. Use it only for values that are truly public, and parse them in a separate `lib/public-env.ts`.
 - `.env*` files are git-ignored. Document every key in `.env.example`.
 
@@ -257,7 +257,7 @@ Schemas live in the domain's `_types/` (global `types/` once shared). Types come
 | URL-worthy UI state (filters, page, tab, selected item, date range) | URL search params |
 | Form state | `useActionState` (simple) or `react-hook-form` (complex) |
 | Pending / optimistic UI | `useFormStatus`, `useTransition`, `useOptimistic` |
-| Cross-component UI-only state (sidebar open, command palette, panel sizes) | zustand store in `stores/` (or the domain's `_lib/` if only one domain uses it) |
+| Cross-component UI-only state (sidebar open, command palette, panel sizes) | zustand store in `stores/` (or the domain's `lib/` if only one domain uses it) |
 | Local UI state | `useState` |
 
 - zustand never holds server data, secrets or anything another user could see.
@@ -282,7 +282,7 @@ Schemas live in the domain's `_types/` (global `types/` once shared). Types come
 | Unexpected error while rendering a segment | nearest `error.tsx` (`"use client"`, plain cause + **Try again** via `reset`) |
 | Error in the root layout | `app/global-error.tsx` |
 | Slow read | `<Suspense>` skeleton (local) or `loading.tsx` (whole segment) |
-| Upstream timeout | `_data/` wraps `fetch` with `AbortSignal.timeout(10_000)` and turns the failure into a typed error the caller can map |
+| Upstream timeout | `data/` wraps `fetch` with `AbortSignal.timeout(10_000)` and turns the failure into a typed error the caller can map |
 
 Log server errors once, at the DAL or action boundary. Don't log and rethrow at every layer.
 
@@ -296,17 +296,17 @@ These are not chosen yet. When one is, update this file **first**, then the code
 
 | Decision | When it lands, change… |
 |---|---|
-| **Database / ORM** | Only `data/` and `_data/` learn about the client (`data/db.ts`, server-only). Schemas stay zod-first (generate zod from the ORM schema, or the reverse). Add migrations + seed scripts to `package.json`. Nothing above the DAL changes. |
+| **Database / ORM** | Only `data/` and `data/` learn about the client (`data/db.ts`, server-only). Schemas stay zod-first (generate zod from the ORM schema, or the reverse). Add migrations + seed scripts to `package.json`. Nothing above the DAL changes. |
 | **Authentication** | Add `data/auth.ts` with `getCurrentUser = cache(async () => …)` (one session read per request). Authorize **inside every DAL function and Server Action**, because render-time hiding is not a security boundary. Optionally add an optimistic cookie check in `proxy.ts`. Session reads sit in `<Suspense>` (Cache Components). Keep sessions in httpOnly cookies, never in `localStorage`. |
 | **AI provider / SDK** | Wrap it in `data/ai.ts` (server-only, key from `env`). Streaming goes through a Route Handler or the SDK's server transport. Parse structured outputs with zod. |
 | **Hosting** | Vercel, or self-host with `output: "standalone"`. Self-host needs `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` and a shared cache handler if it runs more than one instance. |
 
 ## 13. Checklist: Adding a Domain
 
-1. Create `app/(app)/<domain>/page.tsx` and only the `_` folders you need (`_types/`, `_data/`, `_actions/`, `_components/`, `_lib/`).
-2. Write the zod schemas in `_types/` first, then infer the types.
-3. Write the DAL in `_data/`: `import "server-only"`, parse with zod, return DTOs, and add `"use cache"` + `cacheLife` + `cacheTag` where the data can be cached.
-4. Writes: one Server Action per write in `_actions/`: validate → DAL → `updateTag` → `ActionResult`.
+1. Create `app/(app)/<domain>/page.tsx` and only the folders you need (`types/`, `data/`, `actions/`, `components/`, `lib/`).
+2. Write the zod schemas in `types/` first, then infer the types.
+3. Write the DAL in `data/`: `import "server-only"`, parse with zod, return DTOs, and add `"use cache"` + `cacheLife` + `cacheTag` where the data can be cached.
+4. Writes: one Server Action per write in `actions/`: validate → DAL → `updateTag` → `ActionResult`.
 5. Page: parse `searchParams` / `params`, put uncached reads in `<Suspense>` with a skeleton, keep the layout static.
 6. Build the UI from `03-design-systems.md` (shadcn parts, `custom-` components, lucide icons) and design every state (loading, empty, error, success).
 7. Add `loading.tsx` / `error.tsx` if the domain needs them, and add the domain to the nav.

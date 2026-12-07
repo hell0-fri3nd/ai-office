@@ -1,8 +1,8 @@
-import { FLOOR_IMAGE, projectRaisedToImagePx } from '../_lib/floor-plan';
-import { FLOOR_SETS } from '../_lib/floor-sets';
-import { FLOOR_QUADRANTS } from '../_lib/floor-zones';
+import { FLOOR_IMAGE, projectRaisedToImagePx } from '../lib/floor-plan';
+import { FLOOR_SETS } from '../lib/floor-sets';
+import { FLOOR_QUADRANTS } from '../lib/floor-zones';
 
-import type { FloorRect } from '../_lib/floor-plan';
+import type { FloorRect } from '../lib/floor-plan';
 
 type CustomAreaHotspotsProps = {
   viewId: string;

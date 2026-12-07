@@ -1,8 +1,8 @@
 import Image from 'next/image';
 
-import { FLOOR_IMAGE } from '../_lib/floor-plan';
+import { FLOOR_IMAGE } from '../lib/floor-plan';
 
-import type { ArtPoint, ObjectArt } from '../_lib/office-objects';
+import type { ArtPoint, ObjectArt } from '../lib/office-objects';
 import type { ReactNode } from 'react';
 
 type CustomOfficeObjectProps = {

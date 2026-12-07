@@ -1,14 +1,14 @@
 'use client';
 
-import { useCourtScoreStore } from '../_lib/court-score-store';
-import { projectToImagePx } from '../_lib/floor-plan';
-import { LED_FRAME, LED_SHEET, SCOREBOARD_ART, sheetRow } from '../_lib/office-objects';
-import { SIDE_NAME } from '../_lib/scoreboards';
+import { useCourtScoreStore } from '../lib/court-score-store';
+import { projectToImagePx } from '../lib/floor-plan';
+import { LED_FRAME, LED_SHEET, SCOREBOARD_ART, sheetRow } from '../lib/office-objects';
+import { SIDE_NAME } from '../lib/scoreboards';
 
 import CustomOfficeObject from './custom-office-object';
 import CustomSpriteFrame from './custom-sprite-frame';
 
-import type { CourtScoreboard } from '../_lib/scoreboards';
+import type { CourtScoreboard } from '../lib/scoreboards';
 
 type CustomCourtScoreboardProps = {
   court: CourtScoreboard;

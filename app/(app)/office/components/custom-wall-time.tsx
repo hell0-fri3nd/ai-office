@@ -13,12 +13,12 @@ import {
   boldFrame,
   boldRow,
   sheetRow,
-} from '../_lib/office-objects';
+} from '../lib/office-objects';
 
 import CustomOfficeObject from './custom-office-object';
 import CustomSpriteFrame from './custom-sprite-frame';
 
-import type { ArtPoint, Wall } from '../_lib/office-objects';
+import type { ArtPoint, Wall } from '../lib/office-objects';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const TICK_MS = 1000;

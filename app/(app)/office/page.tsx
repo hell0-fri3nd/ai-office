@@ -1,8 +1,8 @@
-import CustomOfficeView from './_components/custom-office-view';
-import CustomStatusGlyph from './_components/custom-status-glyph';
-import { AGENTS, STATUS_LABEL } from './_lib/agents';
+import CustomOfficeView from './components/custom-office-view';
+import CustomStatusGlyph from './components/custom-status-glyph';
+import { AGENTS, STATUS_LABEL } from './lib/agents';
 
-import type { AgentStatus } from './_lib/agents';
+import type { AgentStatus } from './lib/agents';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {

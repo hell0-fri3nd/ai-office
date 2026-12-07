@@ -1,9 +1,9 @@
-import { STATUS_LABEL } from '../_lib/agents';
-import { AVATAR_HEIGHT_M, metersToFloorWidthPercent, projectToScreen } from '../_lib/floor-plan';
+import { STATUS_LABEL } from '../lib/agents';
+import { AVATAR_HEIGHT_M, metersToFloorWidthPercent, projectToScreen } from '../lib/floor-plan';
 
 import CustomStatusGlyph from './custom-status-glyph';
 
-import type { Agent } from '../_lib/agents';
+import type { Agent } from '../lib/agents';
 
 type CustomAgentPlateProps = {
   agent: Agent;

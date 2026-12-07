@@ -1,4 +1,4 @@
-import type { ArtPoint, ObjectArt, SpriteSheet } from '../_lib/office-objects';
+import type { ArtPoint, ObjectArt, SpriteSheet } from '../lib/office-objects';
 
 type CustomSpriteFrameProps = {
   sheet: SpriteSheet;

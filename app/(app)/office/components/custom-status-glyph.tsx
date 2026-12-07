@@ -1,4 +1,4 @@
-import type { AgentStatus } from '../_lib/agents';
+import type { AgentStatus } from '../lib/agents';
 
 type CustomStatusGlyphProps = {
   status: AgentStatus;
