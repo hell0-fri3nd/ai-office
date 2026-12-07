@@ -125,7 +125,7 @@ const CustomFooter = () => (
                 <p>
                     © <CustomCurrentYear /> Art Lisboa. <span className="sr-only">All rights reserved.</span>
                 </p>
-                <p>Built with Next.js.</p>
+                <p>Built with Next.js, React, Tailwind CSS, shadcn/ui, Zustand and Motion.</p>
                 </div>
 
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
