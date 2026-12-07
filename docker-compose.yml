@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: .
+    image: my-next-app:latest
+    init: true                    # PID 1 forwards signals and reaps zombies
+    restart: unless-stopped
+    ports:
+      - "3245:3000"               # host:container, app at http://localhost:3245
+    env_file:
+      - .env     # runtime secrets; never baked into the image
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL                       # nothing needed: non-root on an unprivileged port
